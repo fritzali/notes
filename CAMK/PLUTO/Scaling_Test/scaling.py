@@ -155,4 +155,3 @@ for ax in axs:
 
 fig.savefig(results / 'extrapolation.png', dpi=150)
 print(f'wrote {results / "extrapolation.png"}')
-

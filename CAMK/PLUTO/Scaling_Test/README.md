@@ -306,4 +306,3 @@ hours and price.
 `make clean` removes the object files. The binary, the restart copies and any new outputs are
 ignored by `.gitignore`. Only the setup files, the scripts, this file and the directory `results/`
 belong in the repository.
-
