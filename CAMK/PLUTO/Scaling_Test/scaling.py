@@ -68,7 +68,7 @@ fig.savefig(results / 'scaling.png', dpi=150)
 print(f'wrote {results / "scaling.png"}')
 
 HOMOGENEOUS = 4
-CORE_SPEED = 1.0
+CORE_SPEED = 0.7
 PRICE = 0.05
 EFFICIENCY_MIN = 0.7
 T_PLAN = 50000.0
@@ -116,7 +116,8 @@ for label, grid, cells, dt, style in SCENARIOS:
     axs[0].plot(n_best, wall_best, 'o', ms=7, mfc='white', mec='C1', mew=1.6, zorder=5)
     ends.append((style, f'{label}, {grid}'))
 
-axs[0].plot(nps[fast], seconds[fast] / (T_STOP - T_START) * T_PLAN / 3600.0, 'o', ms=4, color='C1', zorder=6)
+axs[0].plot(nps[fast], seconds[fast] / (T_STOP - T_START) * T_PLAN / 3600.0 / CORE_SPEED, 'o', ms=4, color='C1',
+            zorder=6)
 
 handles = [Line2D([], [], color='C1', ls=style, lw=1.6, label=text) for style, text in ends]
 handles += [Line2D([], [], color='C1', marker='o', ms=4, ls='none', label='Measured'),
