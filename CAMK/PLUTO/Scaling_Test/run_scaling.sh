@@ -4,7 +4,7 @@ set -euo pipefail
 NPS="${NPS:-1 2 4}"
 REPEAT="${REPEAT:-2}"
 RESTART="${RESTART:-2600}"
-MPIRUN_OPTS="${MPIRUN_OPTS:---bind-to core}"
+MPIRUN_OPTS="${MPIRUN_OPTS:---bind-to none}"
 
 mkdir -p results
 {

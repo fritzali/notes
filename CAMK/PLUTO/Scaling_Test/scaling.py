@@ -6,7 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 T_START = 40000.0
-T_STOP = 40001.5
+T_STOP = 40010.0
 T_RUN = 40000.0
 
 results = Path(__file__).resolve().parent / 'results'

@@ -1,87 +1,214 @@
 ## PLUTO Scaling Test
 
-Measures how the run time of the high resolution radiation run (`BH_VISC_RAD_HD_TRC_COMP_FIX`, 120 × 90 cells) depends on the
-number of MPI processes, to choose a sensible core count and to estimate compute costs for future runs.
+This directory measures how the run time of the high resolution radiation run `BH_VISC_RAD_HD_TRC_COMP_FIX` with 120 × 90 cells
+depends on the number of MPI processes. The results serve to choose a sensible number of cores for future runs and to estimate the
+compute time needed for applications on clusters or cloud platforms.
 
-The test restarts from output `2600` (`t = 40000 t_g`, steady state) and advances to `t = 40001.5 t_g`, about 300 steps. All
-runs compute exactly the same steps, so the wall times compare directly.
+The test restarts the run from output `2600` at 40000 gravitational times, which lies in the steady state, and advances it by 10
+gravitational times, corresponding to about 1650 steps. All runs compute exactly the same steps, so their wall times can be compared
+directly.
 
 ### Contents
 
 | File | Purpose |
 |---|---|
-| `init.c`, `definitions.h`, `modifications.h`, `visc_nu.c`, `userdef_output.c`, `flag_shock.c`, `rad_step.c` | Setup, copied from `../FINAL/` |
-| `pluto.ini` | Copied from `../FINAL/`, with `tstop` changed to `40001.5` |
-| `makefile` | Generated locally with `Linux.mpicc.defs` |
-| `run_scaling.sh` | Runs the test for a list of process counts |
-| `scaling.py` | Evaluates the timings and plots speedup and efficiency |
-| `results/` | Timings, logs, hardware info and plot |
+| `init.c`, `definitions.h`, `modifications.h`, `visc_nu.c`, `userdef_output.c`, `flag_shock.c`, `rad_step.c` | Setup, copied unchanged from `../FINAL/` |
+| `pluto.ini` | Copied from `../FINAL/` with `tstop` set to `40010.0` |
+| `makefile` | Copied from `../FINAL/` with `PLUTO_DIR` set to the local installation |
+| `bind.sh` | Pins each MPI process to a chosen logical CPU |
+| `run_scaling.sh` | Runs the test for a list of process counts and records the wall times |
+| `scaling.py` | Evaluates the timings, prints a table and plots speedup and efficiency |
+| `results/` | Timings, logs, hardware information and the plot |
 
 ### 1. Setup
 
+Activate the environment and check that `PLUTO_DIR` points to the PLUTO installation:
+
 ```bash
-cd CAMK/PLUTO/Scaling_Test
+mamba activate pluto
+echo $PLUTO_DIR
+chmod +x bind.sh run_scaling.sh
+```
+
+Copy the setup files and set the end time of the test:
+
+```bash
 cp ../FINAL/{init.c,definitions.h,modifications.h,visc_nu.c,userdef_output.c,flag_shock.c,rad_step.c,pluto.ini} .
-sed -i 's/^tstop .*/tstop             40001.5/' pluto.ini
+sed -i 's/^tstop .*/tstop             40010.0/' pluto.ini
 grep tstop pluto.ini
 ```
 
-Generate the makefile for this machine and compile:
+The same end time is set as `T_STOP = 40010.0` in `scaling.py`.
+
+Copy the makefile, point it to the local PLUTO installation and compile:
 
 ```bash
-python $PLUTO_DIR/setup.py      # keep the settings from definitions.h, choose Linux.mpicc.defs, then quit
-make -j 4
+cp ../FINAL/makefile .
+sed -i "s|^PLUTO_DIR .*|PLUTO_DIR    = $PLUTO_DIR|" makefile
+make -j 8
 ```
+
+The local files `init.c`, `flag_shock.c`, `userdef_output.c`, `visc_nu.c` and `rad_step.c` are compiled instead of their counterparts
+in the PLUTO source, since the makefile searches the working directory first. The warnings about `fgets` come from `input_data.c` of
+PLUTO itself and can be ignored. If the compilation fails because of a different PLUTO version, the makefile can be generated anew
+with `python $PLUTO_DIR/setup.py` and the option `Linux.mpicc.defs`.
 
 ### 2. Restart Data
 
-The restart needs the final output of the HR run, which only exists locally:
+The restart needs the final output of the run, which exists only locally:
 
 ```bash
 RUN=../Simulation_Main/BH_VISC_RAD_HD_TRC_COMP_FIX
 cp $RUN/data.2600.dbl $RUN/restart.out $RUN/dbl.out $RUN/diskfrac.out $RUN/grid.out .
 ```
 
-`diskfrac.out` restores the DiskFraction state, so the classifier continues exactly as in the run.
+The file `diskfrac.out` restores the state of the classifier. The records are matched by time, so every repetition of the test
+starts from the same state, even though each run appends new records.
 
-### 3. Run
-
-Find the number of physical cores and close other programs. Plug the laptop in and keep it on a hard surface, otherwise thermal
-throttling distorts the timings.
+A single run with one process confirms the restart:
 
 ```bash
-lscpu | grep -E 'Model name|Socket\(s\)|Core\(s\) per socket|Thread\(s\) per core'
+mpirun -np 1 --bind-to none ./bind.sh ./pluto -restart 2600 | head -40
+grep -E "Restarting|RestoreDiskProfiles|Elapsed" pluto.0.log
 ```
 
-Then run with process counts up to the number of physical cores, for example on an 8 core machine:
+The log has to show `Restarting from file #2600 (dbl)` and `RestoreDiskProfiles(): restored classifier state at t = 4.0000000000e+04`.
+
+### 3. Hardware
+
+The test was run on a Lenovo IdeaPad 5 Pro with an AMD Ryzen AI processor under Arch Linux. The exact model and the MPI version are
+recorded in `results/hardware.txt`. The processor has 8 cores of two kinds, each with two hardware threads:
+
+| Kind | Maximum clock | Physical cores | Logical CPUs |
+|---|---|---|---|
+| Zen 5 | 5.09 GHz | 0, 2, 4, 6 | 0, 2, 4, 6 and 8, 10, 12, 14 |
+| Zen 5c | 3.51 GHz | 1, 3, 5, 7 | 1, 3, 5, 7 and 9, 11, 13, 15 |
+
+The layout is shown by `lscpu -e=CPU,CORE,ONLINE,MAXMHZ`. Since fast and compact cores alternate, the default placement of OpenMPI
+would put the second process on a compact core already. The script `bind.sh` therefore pins each process explicitly, filling the fast
+cores first, then the compact cores and then the second hardware threads:
 
 ```bash
-chmod +x run_scaling.sh
-NPS="1 2 4 6 8" REPEAT=2 ./run_scaling.sh
+CPUS=(0 2 4 6 1 3 5 7 8 10 12 14 9 11 13 15)
 ```
 
-Each process count runs `REPEAT` times, and the evaluation uses the fastest of them. For more than the physical cores, add
-`--oversubscribe` to `MPIRUN_OPTS`, e.g. `MPIRUN_OPTS="--bind-to core --oversubscribe"`. Hyperthreads rarely help PLUTO.
+On another machine this list has to be adapted to its own core layout.
 
-### 4. Evaluate
+Before the test, the laptop was plugged in, all other programs were closed and the firmware profile was set to performance:
+
+```bash
+cat /sys/firmware/acpi/platform_profile_choices
+echo performance | sudo tee /sys/firmware/acpi/platform_profile
+```
+
+> *A laptop lowers its clock under sustained load when it gets hot, so the test should run on a hard surface with nothing else using
+> the processor.*
+
+### 4. Run
+
+The first series uses one process per physical core, the second one adds the second hardware threads and appends to the same file:
+
+```bash
+NPS="1 2 3 4 5 6 7 8" REPEAT=2 MPIRUN_OPTS="--bind-to none" ./run_scaling.sh
+APPEND=1 NPS="12 16" REPEAT=2 MPIRUN_OPTS="--bind-to none --oversubscribe" ./run_scaling.sh
+```
+
+The option `--bind-to none` keeps OpenMPI from placing the processes itself, so the placement of `bind.sh` applies, and
+`--oversubscribe` allows more processes than physical cores. Each process count runs twice, and the evaluation uses the faster of the
+two runs. Both series together took about 15 minutes.
+
+Every file `results/stdout_np*_*.txt` begins with the placement of its processes, which can be checked with
+
+```bash
+head -4 results/stdout_np4_1.txt
+```
+
+and for four processes shows the logical CPUs 0, 2, 4 and 6.
+
+### 5. Evaluation
 
 ```bash
 python scaling.py
 ```
 
-This prints a table and writes `results/scaling.png`:
+The script prints a table and writes `results/scaling.png` with the following columns:
 
-- `seconds`: wall time of the test, fastest repeat
-- `speedup`: time with the fewest processes divided by the time with `np` processes (scaled to 1 if the list does not start at 1)
-- `efficiency`: speedup per process, where 1 is ideal; below about 0.6 the extra cores are mostly wasted
-- `s/t_g`: wall seconds per gravitational time
-- `run h` and `core h`: wall hours and core hours for a full run of `40000 t_g` at this resolution
+| Column | Meaning |
+|---|---|
+| `seconds` | Wall time of the test, faster of the two repetitions |
+| `speedup` | Wall time with one process divided by the wall time with `np` processes |
+| `efficiency` | Speedup divided by the number of processes, where 1 is ideal |
+| `s/t_g` | Wall seconds per gravitational time |
+| `run h` | Wall hours for a full run of 40000 gravitational times |
+| `core h` | Core hours for the same full run |
 
-The core count to use is where the efficiency drops below about 0.6 to 0.7. The core hours of the full run at that count are the
-number to quote in compute applications. For other grids, the cost scales roughly with the number of cells and inversely with the
-time step, which is set by the smallest cell.
+### 6. Results
 
-### 5. Clean Up
+The two repetitions agree within 0.3 percent for every process count.
 
-`make clean` removes the objects. The restart copies, the binary and any new outputs are ignored by `.gitignore`. Commit only the
-sources, the scripts, this file and `results/`.
+|  np | seconds | speedup | efficiency | s/t_g | run h | core h |
+|---:|---:|---:|---:|---:|---:|---:|
+|   1 | 113.1 | 1.00 | 1.00 | 11.31 | 125.7 | 125.7 |
+|   2 |  58.1 | 1.95 | 0.97 |  5.81 |  64.5 | 129.0 |
+|   3 |  39.6 | 2.86 | 0.95 |  3.96 |  44.0 | 132.0 |
+|   4 |  30.7 | 3.69 | 0.92 |  3.07 |  34.1 | 136.3 |
+|   5 |  34.4 | 3.29 | 0.66 |  3.44 |  38.2 | 191.1 |
+|   6 |  29.0 | 3.90 | 0.65 |  2.90 |  32.2 | 193.3 |
+|   7 |  25.3 | 4.46 | 0.64 |  2.53 |  28.2 | 197.1 |
+|   8 |  22.6 | 5.02 | 0.63 |  2.25 |  25.1 | 200.4 |
+|  12 |  17.2 | 6.59 | 0.55 |  1.72 |  19.1 | 228.8 |
+|  16 |  18.6 | 6.07 | 0.38 |  1.86 |  20.7 | 331.4 |
+
+![Speedup and parallel efficiency](results/scaling.png)
+
+#### Fast Cores
+
+From one to four processes on the fast cores the run scales almost ideally, with an efficiency of 0.92 at four processes. For this
+grid the communication between processes is negligible at these process counts.
+
+#### Compact Cores
+
+With five processes the run is slower than with four. The grid is divided into equal parts and every step waits for the slowest
+part, which from the fifth process on runs on a compact core. The compact cores reach 3.51 GHz compared with 5.09 GHz, so they need
+about 1.45 times as long for the same work. This predicts about 33 seconds for five processes, close to the measured 34.4 seconds,
+and about 20.5 seconds for eight processes compared with the measured 22.6 seconds. Between five and eight processes the run
+therefore scales well, but at the speed of the compact cores. The drop in efficiency is a property of this processor and not of PLUTO.
+
+#### Hardware Threads
+
+Twelve processes give the shortest wall time of 17.2 seconds, since the second hardware threads use capacity left idle on the cores.
+With sixteen processes the threads compete for the cores and the run becomes slower again.
+
+#### Full Runs on This Laptop
+
+| Processes | Wall time for 40000 gravitational times | Remarks |
+|---|---|---|
+| 4 | about 34 hours | Most efficient, the laptop remains usable |
+| 8 | about 25 hours | All physical cores |
+| 12 | about 19 hours | Shortest wall time, the laptop is fully loaded |
+
+For comparison, the production run itself took about 16 hours on 12 processes of the machine it ran on. The estimates use the time
+step of the steady state of about 6.0 × 10⁻³ gravitational times, close to the average over the whole run of 5.9 × 10⁻³, and should
+hold within about 20 percent.
+
+#### Compute Estimates for Applications
+
+| Quantity | Estimate |
+|---|---|
+| Core hours for one run of this resolution and length on fast cores | 125 to 135 |
+| Budget per comparable two dimensional run on typical cluster cores | 150 to 250 core hours |
+| Run over the full polar range with twice the cells | 300 to 500 core hours |
+| Calibration plan with several iterations, a resolution study and repetitions | a few thousand core hours |
+
+Cluster cores are usually somewhat slower than the fast cores of this laptop, which the second row accounts for. Since a cluster node
+has identical cores, the efficiency there should remain high beyond four processes, but where it drops for this grid has to be
+measured on the target system with 8, 16 and 32 processes. The laptop cannot show this because of its two kinds of cores.
+
+> *These numbers are meant to support requests for compute time. The production run of 6.76 million steps, which took about 16 hours
+> on 12 processes, serves as the main evidence, the test confirms the cost per gravitational time, and a short repetition on the
+> target system confirms the absolute times.*
+
+### 7. Clean Up
+
+`make clean` removes the object files. The binary, the restart copies and any new outputs are ignored by `.gitignore`. Only the setup
+files, the scripts, this file and the directory `results/` belong in the repository.

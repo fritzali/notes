@@ -1,0 +1,2 @@
+rank 1 -> cpu 2
+rank 0 -> cpu 0
