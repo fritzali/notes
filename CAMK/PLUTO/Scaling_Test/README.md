@@ -251,6 +251,16 @@ relative to the cells it exchanges with its neighbours, so `s` is divided by the
 ratio of cells. The cost of a run scales with the number of cells and inversely with the average
 time step.
 
+The measurements were taken on the fast laptop cores, which reach 5.09 GHz. Cores of clusters and
+cloud platforms usually sustain about 3 to 3.5 GHz with all cores loaded, at a similar amount of
+work per clock cycle, and are therefore slower by a factor of about 0.6 to 0.7. The production run
+gives a second reference. With the fitted share `s`, twelve fast laptop cores would need about 7.4
+milliseconds per step, while the production run measured 8.6 milliseconds per step on twelve cores
+of its machine, whose cores therefore ran at about 0.86 of the fast laptop cores. All estimates
+below use `CORE_SPEED = 0.7`, so every core is assumed to be 30 percent slower than a fast laptop
+core. Wall hours and core hours are therefore 1.43 times higher than at laptop speed, while the
+process counts do not change.
+
 | Run | Grid | Cells | Time step | Work |
 |---|---|---:|---:|---:|
 | Polar Quarter Plane (2.5D), LR | 90 × 45 | 0.375 | 1.47 | 0.26 |
@@ -270,25 +280,26 @@ For each run the script chooses the largest number of processes that still keeps
 
 | Run | Processes | Wall hours | Core hours | US dollars |
 |---|---:|---:|---:|---:|
-| Polar Quarter Plane (2.5D), LR | 10 | 5.6 | 56 | 3 |
-| Polar Quarter Plane (2.5D), HR | 17 | 13.2 | 224 | 11 |
-| Half Polar Range (2.5D) | 23 | 19.3 | 444 | 22 |
-| Full Equatorial Plane (2D) | 30 | 20.7 | 620 | 31 |
-| Coarse Wedge (3D) | 177 | 1013 | 179359 | 8968 |
+| Polar Quarter Plane (2.5D), LR | 10 | 8.0 | 80 | 4 |
+| Polar Quarter Plane (2.5D), HR | 17 | 18.8 | 320 | 16 |
+| Half Polar Range (2.5D) | 23 | 27.6 | 634 | 32 |
+| Full Equatorial Plane (2D) | 30 | 29.5 | 886 | 44 |
+| Coarse Wedge (3D) | 177 | 1448 | 256227 | 12811 |
 
 ![Extrapolation to other runs](results/extrapolation.png)
 
 The left panel shows the wall hours of the two dimensional runs against the number of processes.
-The filled dots are the measurements on the fast cores, the open circles mark the process counts of
-the table at 70 percent efficiency. The right panel shows the core hours of all runs at these
-process counts on a logarithmic scale, together with wall hours and price.
+The filled dots are the measurements on the fast cores, converted to the assumed core speed, and
+the open circles mark the process counts of the table at 70 percent efficiency. The right panel
+shows the core hours of all runs at these process counts on a logarithmic scale, together with wall
+hours and price.
 
-> *All two dimensional runs of the calibration plan stay below about 650 core hours each, so even
+> *All two dimensional runs of the calibration plan stay below about 900 core hours each, so even
 > several iterations with a resolution study need only a few thousand core hours. A three
 > dimensional run is about three orders of magnitude more expensive and becomes realistic only with
 > a dedicated allocation. The constants `CORE_SPEED`, `PRICE`, `EFFICIENCY_MIN` and `T_PLAN` and
-> the list `SCENARIOS` in `scaling.py` can be adjusted, for example `CORE_SPEED = 0.7` for cluster
-> cores slower than the fast laptop cores.*
+> the list `SCENARIOS` in `scaling.py` can be adjusted to a target system, for example
+> `CORE_SPEED = 1.0` for cores as fast as the fast laptop cores.*
 
 ### 7. Clean Up
 
