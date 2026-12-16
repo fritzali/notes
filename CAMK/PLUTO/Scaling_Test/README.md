@@ -13,20 +13,20 @@ compute exactly the same steps, so their wall times can be compared directly.
 
 | File | Purpose |
 |---|---|
-| `init.c`, `definitions.h`, `modifications.h` | Setup, copied unchanged from `../FINAL/` |
-| `visc_nu.c`, `userdef_output.c`, `flag_shock.c`, `rad_step.c` | Same as above |
-| `pluto.ini` | Copied from `../FINAL/` with `tstop` set to `40010.0` |
-| `makefile` | Copied from `../FINAL/` with `PLUTO_DIR` set to the local installation |
-| `bind.sh` | Pins each MPI process to a chosen logical CPU |
-| `run_scaling.sh` | Runs the test for a list of process counts and records the wall times |
-| `scaling.py` | Evaluates the timings, prints two tables and writes both plots |
-| `results/` | Timings, logs, hardware information and both plots |
+| `init.c` `definitions.h` `modifications.h` | setup copied unchanged from `../FINAL/` |
+| `visc_nu.c` `userdef_output.c` `flag_shock.c` `rad_step.c` | same as above |
+| `pluto.ini` | copied from `../FINAL/` with `tstop` set to `40010.0` |
+| `makefile` | copied from `../FINAL/` with `PLUTO_DIR` set to the local installation |
+| `bind.sh` | pins each MPI process to a chosen logical CPU |
+| `run_scaling.sh` | runs the test for a list of process counts and records the wall times |
+| `scaling.py` | evaluates the timings, prints two tables and writes both plots |
+| `results/` | timings, logs, hardware information and both plots |
 
 ### 1. Setup
 
 Activate the environment and check that `PLUTO_DIR` points to the PLUTO installation:
 
-```bash
+```
 mamba activate pluto
 echo $PLUTO_DIR
 chmod +x bind.sh run_scaling.sh
@@ -34,34 +34,34 @@ chmod +x bind.sh run_scaling.sh
 
 Copy the setup files and set the end time of the test:
 
-```bash
+```
 cp ../FINAL/{init.c,definitions.h,modifications.h,visc_nu.c,userdef_output.c} .
 cp ../FINAL/{flag_shock.c,rad_step.c,pluto.ini} .
 sed -i 's/^tstop .*/tstop             40010.0/' pluto.ini
 grep tstop pluto.ini
 ```
 
-The same end time is set as `T_STOP = 40010.0` in `scaling.py`.
+The same end time is set as `T_STOP = 40010.0` in the `scaling.py` script.
 
 Copy the makefile, point it to the local PLUTO installation and compile:
 
-```bash
+```
 cp ../FINAL/makefile .
 sed -i "s|^PLUTO_DIR .*|PLUTO_DIR    = $PLUTO_DIR|" makefile
 make -j 8
 ```
 
-The local files `init.c`, `flag_shock.c`, `userdef_output.c`, `visc_nu.c` and `rad_step.c` are
+The local files `init.c` `flag_shock.c` `userdef_output.c` `visc_nu.c` `rad_step.c` are
 compiled instead of their counterparts in the PLUTO source, since the makefile searches the working
 directory first. The warnings about `fgets` come from `input_data.c` of PLUTO itself and can be
 ignored. If the compilation fails because of a different PLUTO version, the makefile can be
-generated anew with `python $PLUTO_DIR/setup.py` and the option `Linux.mpicc.defs`.
+generated anew with `python $PLUTO_DIR/setup.py` and by setting the `Linux.mpicc.defs` option.
 
 ### 2. Restart Data
 
 The restart needs the final output of the run, which exists only locally:
 
-```bash
+```
 RUN=../Simulation_Main/BH_VISC_RAD_HD_TRC_COMP_FIX
 cp $RUN/data.2600.dbl $RUN/restart.out $RUN/dbl.out $RUN/diskfrac.out $RUN/grid.out .
 ```
@@ -71,7 +71,7 @@ every repetition of the test starts from the same state, even though each run ap
 
 A single run with one process confirms the restart:
 
-```bash
+```
 mpirun -np 1 --bind-to none ./bind.sh ./pluto -restart 2600 | head -40
 grep -E "Restarting|RestoreDiskProfiles|Elapsed" pluto.0.log
 ```
@@ -86,20 +86,20 @@ The log has to show the two lines
 ### 3. Hardware
 
 The test was run on a Lenovo IdeaPad 5 Pro with an AMD Ryzen AI 7 350 under Arch Linux with kernel
-7.3.7 and Open MPI 5.0.11. The complete hardware information is recorded in
-`results/hardware.txt`. The processor has 8 cores of two kinds, each with two hardware threads:
+7.3.7 and Open MPI 5.0.11 versions. The complete hardware information is recorded in the
+`results/hardware.txt` log. The processor has 8 cores of two kinds, each with two hardware threads:
 
 | Kind | Maximum clock | Physical cores | Logical CPUs |
 |---|---|---|---|
-| Zen 5 | 5.09 GHz | 0, 2, 4, 6 | 0, 2, 4, 6 and 8, 10, 12, 14 |
-| Zen 5c | 3.51 GHz | 1, 3, 5, 7 | 1, 3, 5, 7 and 9, 11, 13, 15 |
+| Zen 5 | 5.1 GHz | 0, 2, 4, 6 | 0, 2, 4, 6, 8, 10, 12, 14 |
+| Zen 5c | 3.5 GHz | 1, 3, 5, 7 | 1, 3, 5, 7, 9, 11, 13, 15 |
 
-The layout is shown by `lscpu -e=CPU,CORE,ONLINE,MAXMHZ`. Since fast and compact cores alternate,
+The layout is shown by the `lscpu -e=CPU,CORE,ONLINE,MAXMHZ` command. Since fast and compact cores alternate,
 the default placement of OpenMPI would put the second process on a compact core already. The script
 `bind.sh` therefore pins each process explicitly, filling the fast cores first, then the compact
 cores and then the second hardware threads:
 
-```bash
+```
 CPUS=(0 2 4 6 1 3 5 7 8 10 12 14 9 11 13 15)
 ```
 
@@ -108,7 +108,7 @@ On another machine this list has to be adapted to its own core layout.
 Before the test, the laptop was plugged in, all other programs were closed and the firmware profile
 was set to performance:
 
-```bash
+```
 cat /sys/firmware/acpi/platform_profile_choices
 echo performance | sudo tee /sys/firmware/acpi/platform_profile
 ```
@@ -121,7 +121,7 @@ echo performance | sudo tee /sys/firmware/acpi/platform_profile
 The first series uses one process per physical core, the second one adds the second hardware
 threads and appends to the same file:
 
-```bash
+```
 NPS="1 2 3 4 5 6 7 8" REPEAT=2 MPIRUN_OPTS="--bind-to none" ./run_scaling.sh
 APPEND=1 NPS="12 16" REPEAT=2 MPIRUN_OPTS="--bind-to none --oversubscribe" ./run_scaling.sh
 ```
@@ -134,7 +134,7 @@ about 15 minutes.
 Every file `results/stdout_np*_*.txt` begins with the placement of its processes, which can be
 checked with
 
-```bash
+```
 head -4 results/stdout_np4_1.txt
 ```
 
@@ -142,22 +142,21 @@ and for four processes shows the logical CPUs 0, 2, 4 and 6.
 
 ### 5. Evaluation
 
-```bash
+```
 python scaling.py
 ```
 
-The script prints a table and writes `results/scaling.png`, then prints a second table and writes
-`results/extrapolation.png` as described under Extrapolation below. The first table has the
-following columns:
+The script prints a table and writes `results/scaling.png` before printing a second table and writing
+`results/extrapolation.png` as described below. The first table has the following columns:
 
 | Column | Meaning |
 |---|---|
-| `seconds` | Wall time of the test, faster of the two repetitions |
-| `speedup` | Wall time with one process divided by the wall time with `np` processes |
-| `efficiency` | Speedup divided by the number of processes, where 1 is ideal |
-| `s/t_g` | Wall seconds per gravitational time |
-| `run h` | Wall hours for a full run of 40000 gravitational times |
-| `core h` | Core hours for the same full run |
+| `seconds` | wall time of the test, faster of the two repetitions |
+| `speedup` | wall time with one process divided by the wall time with `np` processes |
+| `efficiency` | speedup divided by the number of processes, where 1 is ideal |
+| `s/t_g` | wall seconds per gravitational time |
+| `run h` | wall hours for a full run of 40000 gravitational times |
+| `core h` | core hours for the same full run |
 
 ### 6. Results
 
@@ -203,33 +202,33 @@ Twelve processes give the shortest wall time of 17.2 seconds, since the second h
 capacity left idle on the cores. With sixteen processes the threads compete for the cores and the
 run becomes slower again.
 
-#### Full Runs on This Laptop
+#### Full Laptop Runs
 
-| Processes | Wall time for 40000 gravitational times | Remarks |
+| Processes | Wall Time for 40000 Gravitational Times | Remarks |
 |---|---|---|
-| 4 | about 34 hours | Most efficient, the laptop remains usable |
-| 8 | about 25 hours | All physical cores |
-| 12 | about 19 hours | Shortest wall time, the laptop is fully loaded |
+| 4 | about 34 hours | most efficient, the laptop remains usable |
+| 8 | about 25 hours | all physical cores |
+| 12 | about 19 hours | shortest wall time, the laptop is fully loaded |
 
 For comparison, the production run itself took about 16 hours on 12 processes of the machine it ran
-on. The estimates use the time step of the steady state of about 6.0 × 10⁻³ gravitational times,
-close to the average over the whole run of 5.9 × 10⁻³, and should hold within about 20 percent.
+on. The estimates use the time step of the steady state of about 0.006 gravitational times,
+close to the average over the whole run, and should hold within about 20 percent.
 
-#### Compute Estimates for Applications
+#### Compute Estimates 
 
 | Quantity | Estimate |
 |---|---|
-| One run of this resolution and length on fast cores | 125 to 135 core hours |
-| Comparable two dimensional run on typical cluster cores | 150 to 250 core hours |
-| Run over the half polar range with twice the cells | 300 to 500 core hours |
-| Calibration plan with iterations, resolution study and repetitions | a few thousand core hours |
+| one run of this resolution and length on fast cores | 125 to 135 core hours |
+| comparable two dimensional run on typical cluster cores | 150 to 250 core hours |
+| run over the half polar range with twice the cells | 300 to 500 core hours |
+| calibration plan with iterations, resolution study and repetitions | a few thousand core hours |
 
 Cluster cores are usually somewhat slower than the fast cores of this laptop, which the second row
 accounts for. Since a cluster node has identical cores, the efficiency there should remain high
 beyond four processes, but where it drops for this grid has to be measured on the target system
-with 8, 16 and 32 processes. The laptop cannot show this because of its two kinds of cores.
+with 8 as well as 16 and 32 processes. The laptop cannot show this because of its two kinds of cores.
 
-> *These numbers are meant to support requests for compute time. The production run of 6.76 million
+> *These numbers are meant to support requests for compute time. The production run of 6.7 million
 > steps, which took about 16 hours on 12 processes, serves as the main evidence, the test confirms
 > the cost per gravitational time, and a short repetition on the target system confirms the
 > absolute times.*
@@ -238,7 +237,7 @@ with 8, 16 and 32 processes. The laptop cannot show this because of its two kind
 
 The second plot carries the measured cost over to other runs and larger numbers of processes. All
 estimates are for runs of 50000 gravitational times, the length of the LR production run. The
-estimate uses Amdahl's law, in which a fixed share of each step does not get faster with more
+estimate uses the Amdahl law, in which a fixed share of each step does not get faster with more
 processes:
 
 ```
@@ -251,13 +250,13 @@ relative to the cells it exchanges with its neighbours, so `s` is divided by the
 ratio of cells. The cost of a run scales with the number of cells and inversely with the average
 time step.
 
-The measurements were taken on the fast laptop cores, which reach 5.09 GHz. Cores of clusters and
+The measurements were taken on the fast laptop cores, which reach 5.1 GHz. Cores of clusters and
 cloud platforms usually sustain about 3 to 3.5 GHz with all cores loaded, at a similar amount of
-work per clock cycle, and are therefore slower by a factor of about 0.6 to 0.7. The production run
-gives a second reference. With the fitted share `s`, twelve fast laptop cores would need about 7.4
+work per clock cycle, and are therefore slower by a 0.6 to 0.7 factor. The production run
+gives a second reference. With the fitted share `s` twelve fast laptop cores would need about 7.4
 milliseconds per step, while the production run measured 8.6 milliseconds per step on twelve cores
 of its machine, whose cores therefore ran at about 0.86 of the fast laptop cores. All estimates
-below use `CORE_SPEED = 0.7`, so every core is assumed to be 30 percent slower than a fast laptop
+below use `CORE_SPEED = 0.7` so every core is assumed to be 30 percent slower than a fast laptop
 core. Wall hours and core hours are therefore 1.43 times higher than at laptop speed, while the
 process counts do not change.
 
@@ -270,10 +269,10 @@ process counts do not change.
 | Coarse Wedge (3D) | 120 × 180 × 60 | 120 | 0.15 | 800 |
 
 Cells, time step and work are given relative to the HR run. The time step of LR is the ratio of the
-average time steps of both production runs. The half polar range has the same cell sizes as HR. The
-equatorial plane has azimuthal cells slightly wider than the polar cells of HR, and no savings from
-leaving out radiation are assumed. The coarse wedge has small azimuthal cells near a polar cutout,
-and its numbers are an order of magnitude only.
+average time steps of both production runs. The half polar range has the same cell sizes as the reference.
+The equatorial plane has azimuthal cells slightly wider than the polar cells of the reference, and no
+savings from leaving out radiation are assumed. The coarse wedge has small azimuthal cells near a polar
+cutout, and its numbers are an order of magnitude only.
 
 For each run the script chooses the largest number of processes that still keeps an efficiency of
 0.7 and prints the wall hours, the core hours and the price at 0.05 US dollars per core hour:
@@ -297,12 +296,12 @@ hours and price.
 > *All two dimensional runs of the calibration plan stay below about 900 core hours each, so even
 > several iterations with a resolution study need only a few thousand core hours. A three
 > dimensional run is about three orders of magnitude more expensive and becomes realistic only with
-> a dedicated allocation. The constants `CORE_SPEED`, `PRICE`, `EFFICIENCY_MIN` and `T_PLAN` and
+> a dedicated allocation. The constants `CORE_SPEED` `PRICE` `EFFICIENCY_MIN` `T_PLAN` and
 > the list `SCENARIOS` in `scaling.py` can be adjusted to a target system, for example
-> `CORE_SPEED = 1.0` for cores as fast as the fast laptop cores.*
+> `CORE_SPEED = 1.0` for cores as fast as the laptop cores.*
 
 ### 7. Clean Up
 
 `make clean` removes the object files. The binary, the restart copies and any new outputs are
-ignored by `.gitignore`. Only the setup files, the scripts, this file and the directory `results/`
+ignored by `.gitignore` and only the setup files, the scripts, this file and the directory `results/`
 belong in the repository.
