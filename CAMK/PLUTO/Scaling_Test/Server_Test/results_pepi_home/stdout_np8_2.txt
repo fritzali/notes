@@ -1,0 +1,8 @@
+rank 1 -> cpu 1
+rank 2 -> cpu 2
+rank 3 -> cpu 3
+rank 4 -> cpu 4
+rank 5 -> cpu 5
+rank 6 -> cpu 6
+rank 0 -> cpu 0
+rank 7 -> cpu 7
