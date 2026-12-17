@@ -14,7 +14,6 @@ T_RUN = 40000.0
 
 here = Path(__file__).resolve().parent
 results = here / (sys.argv[1] if len(sys.argv) > 1 else 'results_pepi_tmp')
-disturbed = here / 'results_pepi_home'
 
 
 def read(path):
@@ -44,11 +43,6 @@ fig, axs = plt.subplots(1, 2, figsize=[10, 4.4], layout='constrained')
 
 axs[0].plot(nps, nps, color='black', ls='--', lw=1.0)
 axs[0].plot(nps, speedup, color='C0', lw=1.6, marker='o', ms=5)
-if disturbed.exists() and disturbed != results:
-    nps_h, seconds_h = read(disturbed)
-    speedup_h = seconds_h[0] / seconds_h * nps_h[0]
-    axs[0].plot(nps_h, speedup_h, color='C0', lw=1.0, ls=':', marker='o', ms=3, alpha=0.6)
-    axs[1].plot(nps_h, speedup_h / nps_h, color='C0', lw=1.0, ls=':', marker='o', ms=3, alpha=0.6)
 axs[0].set_xscale('log', base=2)
 axs[0].set_yscale('log', base=2)
 axs[0].set_xlim(0.9, nps[-1] * 1.1)
@@ -58,9 +52,7 @@ axs[0].set_yticks([1, 2, 4, 8, 16])
 axs[0].yaxis.set_major_formatter(plain)
 axs[0].set_ylabel('Speedup')
 axs[0].set_title('Speedup', fontsize=10, loc='left')
-axs[0].legend(handles=[Line2D([], [], color='C0', lw=1.6, marker='o', ms=5, label='Measured, local disk'),
-                       Line2D([], [], color='C0', lw=1.0, ls=':', marker='o', ms=3, alpha=0.6,
-                              label='Measured, network home'),
+axs[0].legend(handles=[Line2D([], [], color='C0', lw=1.6, marker='o', ms=5, label='Measured'),
                        Line2D([], [], color='black', ls='--', lw=1.0, label='Ideal')],
               loc='upper left', frameon=False, fontsize=8, handlelength=3)
 
@@ -136,7 +128,7 @@ for label, note, cells, dt, t, n_run, runs, price, style in BUDGET:
     rounded = max(100, round(usd, -2))
     print(f'{label:<24} {work:>6.2f} {n_run:>4d} {wall_run:>7.1f} {wall_run * n_run:>7.0f} {runs:>5d} '
           f'{usd:>6.0f} {rounded:>8.0f}')
-    bars.append((label if not note else f'{label}\n{note}', rounded, runs, n_run, wall_run))
+    bars.append((label, rounded, runs, n_run, wall_run))
     if style is None:
         continue
     wall = base_hours * work * (s + (1.0 - s) / n)

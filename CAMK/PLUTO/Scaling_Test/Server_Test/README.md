@@ -145,10 +145,9 @@ python3 scaling.py results_pepi_home
 ```
 
 It prints the scaling table and the serial fraction, writes `scaling.png` into the results directory
-and computes the AWS budget of the results, which it prints and plots into `budget.png`. The scaling
-plot also shows the disturbed series of `results_pepi_home/`. The budget plot shows the wall time
-of each kind of run against the number of processes, with the planned number marked, and the cost
-of each item in the budget.
+and computes the AWS budget of the results, which it prints and plots into `budget.png`. The budget
+plot shows the wall time of each kind of run against the number of processes, with the planned
+number marked, and the cost of each item in the budget.
 
 ### 6. Results
 
@@ -244,11 +243,11 @@ followed from any login with
 tail -f ~/Server_Test/long/pluto.0.log
 ```
 
-Ten outputs, which are 50 gravitational times, took 40 seconds, so the full run takes about 9
-hours. The time step stays near 5.5 × 10⁻³, and the maximum Mach number reaches values of about
-58000 in the first few hundred gravitational times, exactly as in the log of the original high
-resolution run. These come from cold and fast gas in the corona and near the inner boundary, where
-the density floor applies.
+The outputs 50 to 250, which are 1000 gravitational times, took 12.5 minutes, or 0.75 seconds per
+gravitational time, so the full run takes about 8.5 hours. The time step stays near 5.5 × 10⁻³, and
+the maximum Mach number reaches values of about 58000 in the first few hundred gravitational times,
+exactly as in the log of the original high resolution run. These come from cold and fast gas in the
+corona and near the inner boundary, where the density floor applies.
 
 > *The run writes about 11 GB, which fits into the home directory but not into the shared `/tmp`.*
 
