@@ -190,6 +190,8 @@ The columns are the same as in the scaling test, with run and core hours for 400
 times. A fit of Amdahl's law gives a serial fraction of 0.030, close to the 0.027 of `FINAL`, so
 the fix does not change the parallel behavior. The AWS budget assumes twice this value.
 
+![Speedup and parallel efficiency](results_pepi_tmp/scaling.png)
+
 > *The first series in the home directory was slowed down by load on the shared machine and its
 > network file server. The load average reached 11 while the processors were 98 percent idle,
 > which points to processes waiting for input and output. Four processes took 183 seconds in one
@@ -223,6 +225,8 @@ over 15000 gravitational times.
 All numbers are computed in `scaling.py` and rounded to 100 USD. The application requests the
 student maximum of 5000 USD. Spot instances and the order of the steps, with the magnetic runs and
 the three dimensional pilot last, cover the difference.
+
+![Wall time and cost of the AWS budget](results_pepi_tmp/budget.png)
 
 ### 7. Long Run
 
