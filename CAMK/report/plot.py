@@ -15,7 +15,7 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'PLUTO' / 'Simulation_Main'
-OUT = ROOT / 'plots'
+OUT = ROOT / os.environ.get('PLOT_OUT', 'plots')
 
 FORMAT = os.environ.get('PLOT_FORMAT', 'pdf')
 DPI = int(os.environ.get('PLOT_DPI', '600'))
@@ -98,8 +98,9 @@ from scipy.ndimage import uniform_filter1d
 import pyPLUTO as pp
 
 
-MAIN_PATH = DATA / 'BH_VISC_RAD_HD_TRC_COMP_FIX'
-REF_PATH = DATA / 'BH_VISC_RAD_HD_TRC_COMP'
+MAIN_PATH = DATA / os.environ.get('PLOT_MAIN', 'BH_VISC_RAD_HD_TRC_COMP_FIX')
+REF_PATH = DATA / os.environ.get('PLOT_REF', 'BH_VISC_RAD_HD_TRC_COMP')
+MAIN_LABEL, REF_LABEL = os.environ.get('PLOT_LABELS', 'HR,LR').split(',')
 
 TRACER_RUNS = [('HD', DATA / 'BH_VISC_HD', DATA / 'BH_VISC_HD_TRC'),
                ('MHD', DATA / 'BH_VISC_MHD', DATA / 'BH_VISC_MHD_TRC'),
@@ -1862,8 +1863,8 @@ def fig_angular(runs):
 
 
 def main():
-    hr = make_run(MAIN_PATH, r'$\mathrm{HR}$', 'steelblue', 1.2)
-    lr = make_run(REF_PATH, r'$\mathrm{LR}$', 'firebrick', 0.5)
+    hr = make_run(MAIN_PATH, rf'$\mathrm{{{MAIN_LABEL}}}$', 'steelblue', 1.2)
+    lr = make_run(REF_PATH, rf'$\mathrm{{{REF_LABEL}}}$', 'firebrick', 0.5)
     runs = [hr, lr]
 
     if wanted('timescales'):
