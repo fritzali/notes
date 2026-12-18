@@ -58,10 +58,9 @@ axs[0].set_xticks([1, 2, 4, 8, 16])
 axs[0].set_yticks([1, 2, 4, 8, 16])
 axs[0].yaxis.set_major_formatter(plain)
 axs[0].set_ylabel('Speedup')
-axs[0].set_title('Speedup', fontsize=10, loc='left')
 axs[0].legend(handles=[Line2D([], [], color='C0', marker='o', ms=5, ls='none', label='Measured'),
                        Line2D([], [], color='C0', lw=1.4,
-                              label=f'Amdahl Fit, Serial Fraction {serial:.3f}'),
+                              label=f'Amdahl Fit'),
                        Line2D([], [], color='black', ls='--', lw=1.0, label='Ideal')],
               loc='upper left', frameon=False, fontsize=8, handlelength=3)
 
@@ -73,7 +72,6 @@ axs[1].set_xlim(0.9, nps[-1] * 1.1)
 axs[1].set_ylim(0, 1.1)
 axs[1].set_xticks([1, 2, 4, 8, 16])
 axs[1].set_ylabel('Parallel Efficiency')
-axs[1].set_title('Efficiency', fontsize=10, loc='left')
 
 for ax in axs:
     ax.xaxis.set_major_formatter(plain)
