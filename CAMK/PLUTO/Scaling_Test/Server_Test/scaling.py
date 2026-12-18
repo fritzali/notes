@@ -37,12 +37,19 @@ print(f'{"np":>4} {"seconds":>9} {"speedup":>8} {"efficiency":>10} {"s/t_g":>8} 
 for n, s, sp, e, p, h, c in zip(nps, seconds, speedup, efficiency, per_tg, run_hours, core_hours):
     print(f'{n:>4} {s:>9.1f} {sp:>8.2f} {e:>10.2f} {p:>8.2f} {h:>8.1f} {c:>8.1f}')
 
+x = 1.0 - 1.0 / nps
+y = seconds / seconds[0] - 1.0 / nps
+serial = np.sum(x * y) / np.sum(x * x)
+n_fit = np.geomspace(1, nps[-1], 200)
+speedup_fit = 1.0 / (serial + (1.0 - serial) / n_fit)
+
 plain = FuncFormatter(lambda v, pos: f'{v:g}')
 
 fig, axs = plt.subplots(1, 2, figsize=[10, 4.4], layout='constrained')
 
 axs[0].plot(nps, nps, color='black', ls='--', lw=1.0)
-axs[0].plot(nps, speedup, color='C0', lw=1.6, marker='o', ms=5)
+axs[0].plot(n_fit, speedup_fit, color='C0', lw=1.4)
+axs[0].plot(nps, speedup, 'o', color='C0', ms=5)
 axs[0].set_xscale('log', base=2)
 axs[0].set_yscale('log', base=2)
 axs[0].set_xlim(0.9, nps[-1] * 1.1)
@@ -52,12 +59,15 @@ axs[0].set_yticks([1, 2, 4, 8, 16])
 axs[0].yaxis.set_major_formatter(plain)
 axs[0].set_ylabel('Speedup')
 axs[0].set_title('Speedup', fontsize=10, loc='left')
-axs[0].legend(handles=[Line2D([], [], color='C0', lw=1.6, marker='o', ms=5, label='Measured'),
+axs[0].legend(handles=[Line2D([], [], color='C0', marker='o', ms=5, ls='none', label='Measured'),
+                       Line2D([], [], color='C0', lw=1.4,
+                              label=f'Amdahl Fit, Serial Fraction {serial:.3f}'),
                        Line2D([], [], color='black', ls='--', lw=1.0, label='Ideal')],
               loc='upper left', frameon=False, fontsize=8, handlelength=3)
 
 axs[1].axhline(1.0, color='black', ls='--', lw=1.0)
-axs[1].plot(nps, efficiency, color='C0', lw=1.6, marker='o', ms=5)
+axs[1].plot(n_fit, speedup_fit / n_fit, color='C0', lw=1.4)
+axs[1].plot(nps, efficiency, 'o', color='C0', ms=5)
 axs[1].set_xscale('log', base=2)
 axs[1].set_xlim(0.9, nps[-1] * 1.1)
 axs[1].set_ylim(0, 1.1)
@@ -74,10 +84,9 @@ fig.savefig(results / 'scaling.png', dpi=150)
 print(f'wrote {results / "scaling.png"}')
 
 # AWS budget, see the README: one Genoa core on Azure took GENOA seconds for 10 t_g, cloud cores
-# are assumed CLOUD_SLOWDOWN slower, and the serial fraction of the old setup is doubled
+# are assumed CLOUD_SLOWDOWN slower, and the serial fraction fitted on pepi is doubled
 GENOA = 97.12
 CLOUD_SLOWDOWN = 1.15
-SERIAL = 2 * 0.0266
 T_PLAN = 50000.0
 R_EXT = np.log(300 / 2.1) / np.log(30 / 2.1)
 PRICE = 1.7619 / 32
@@ -101,9 +110,7 @@ BUDGET = [
     ('Three Dimensional Pilot', '3000 t_g', 120.0, 0.15, 0.06, 192, 1, PRICE_HPC, None),
 ]
 
-x = 1.0 - 1.0 / nps
-y = seconds / seconds[0] - 1.0 / nps
-serial = np.sum(x * y) / np.sum(x * x)
+SERIAL = 2 * serial
 base_hours = GENOA * CLOUD_SLOWDOWN / 10.0 * T_PLAN / 3600.0
 
 print()
