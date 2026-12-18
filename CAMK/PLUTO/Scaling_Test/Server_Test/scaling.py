@@ -182,4 +182,3 @@ for ax in axs:
 
 fig.savefig(results / 'budget.png', dpi=150)
 print(f'wrote {results / "budget.png"}')
-
