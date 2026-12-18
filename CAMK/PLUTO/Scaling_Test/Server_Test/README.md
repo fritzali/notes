@@ -188,7 +188,8 @@ The series on the local disk of `pepi`:
 
 The columns are the same as in the scaling test, with run and core hours for 40000 gravitational
 times. A fit of Amdahl's law gives a serial fraction of 0.030, close to the 0.027 of `FINAL`, so
-the fix does not change the parallel behavior. The AWS budget assumes twice this value.
+the fix does not change the parallel behavior. The plot shows the measured points with this fit.
+The AWS budget assumes twice this value.
 
 ![Speedup and parallel efficiency](results_pepi_tmp/scaling.png)
 
@@ -201,26 +202,28 @@ the fix does not change the parallel behavior. The AWS budget assumes twice this
 
 #### AWS Budget
 
-The budget takes the measured 97.1 seconds per 10 gravitational times on one Genoa core and
-assumes cloud cores 15 percent slower than that, twice the serial fraction, runs of 50000
-gravitational times, an outer radius of 300 gravitational radii, 40 percent for repeated or failed
-runs and 20 percent contingency, at on demand prices in EU (Ireland). Magnetic runs are assumed to
-cost 1.8 times as much per cell, with a 20 percent shorter time step and 1.5 times the resolution,
-over 15000 gravitational times.
+The budget takes the measured 97.1 seconds per 10 gravitational times on one Genoa core and assumes
+cloud cores 15 percent slower than that. Its parallel scaling follows Amdahl's law with twice the
+serial fraction fitted on `pepi`, which is 0.061 for the high resolution grid and decreases with the
+square root of the number of cells for larger grids. It further assumes runs of 50000 gravitational
+times, an outer radius of 300 gravitational radii, 40 percent for repeated or failed runs and 20
+percent contingency, at on demand prices in EU (Ireland). Magnetic runs are assumed to cost 1.8
+times as much per cell, with a 20 percent shorter time step and 1.5 times the resolution, over 15000
+gravitational times.
 
 | Item | Processes | Core Hours per Run | Runs | USD |
 |---|---:|---:|---:|---:|
 | Quarter plane, low resolution tests | 8 | 110 | 8 | 100 |
-| Quarter plane, production | 16 | 460 | 16 | 600 |
-| Both hemispheres | 32 | 1500 | 6 | 700 |
-| Equatorial plane | 32 | 1300 | 8 | 800 |
-| Resolution check | 48 | 5200 | 2 | 800 |
-| Magnetic fields, both hemispheres | 64 | 4100 | 3 | 900 |
-| Three dimensional pilot | 192 | 14000 | 1 | 800 |
-| Compute | | | | 4700 |
+| Quarter plane, production | 16 | 480 | 16 | 600 |
+| Both hemispheres | 32 | 1600 | 6 | 800 |
+| Equatorial plane | 32 | 1400 | 8 | 900 |
+| Resolution check | 48 | 5500 | 2 | 900 |
+| Magnetic fields, both hemispheres | 64 | 4400 | 3 | 1000 |
+| Three dimensional pilot | 192 | 15000 | 1 | 900 |
+| Compute | | | | 5200 |
 | Storage, data transfer and setup | | | | 1200 |
-| Contingency, 20 percent | | | | 1200 |
-| Total | | | | 7100 |
+| Contingency, 20 percent | | | | 1300 |
+| Total | | | | 7700 |
 
 All numbers are computed in `scaling.py` and rounded to 100 USD. The application requests the
 student maximum of 5000 USD. Spot instances and the order of the steps, with the magnetic runs and
