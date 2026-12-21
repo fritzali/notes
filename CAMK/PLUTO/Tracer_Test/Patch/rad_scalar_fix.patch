@@ -1,0 +1,48 @@
+--- Src/MHD/rhs.c
++++ Src/MHD/rhs.c
+@@ -197,6 +197,7 @@
+ 
+     #if RADIATION
+     NMHD_LOOP(nv) rhs[i][nv] = -scrh*(flux[i][nv] - flux[i-1][nv]);
++    NSCL_LOOP(nv) rhs[i][nv] = -scrh*(flux[i][nv] - flux[i-1][nv]);
+     #if IRRADIATION
+     rhs[i][FIR] = 0.;
+     #endif
+@@ -246,7 +247,8 @@
+       dtdl = dt/dx1[i];
+ 
+       #if RADIATION
+-      NMHD_LOOP(nv) rhs[i][nv] = -dtdV*(fA[i][nv] - fA[i-1][nv]); 
++      NMHD_LOOP(nv) rhs[i][nv] = -dtdV*(fA[i][nv] - fA[i-1][nv]);
++      NSCL_LOOP(nv) rhs[i][nv] = -dtdV*(fA[i][nv] - fA[i-1][nv]);
+       #if IRRADIATION
+       rhs[i][FIR] = 0.;
+       #endif
+@@ -311,6 +313,7 @@
+       
+       #if RADIATION
+       NMHD_LOOP(nv) rhs[j][nv] = -dtdV*(fA[j][nv] - fA[j-1][nv]);
++      NSCL_LOOP(nv) rhs[j][nv] = -dtdV*(fA[j][nv] - fA[j-1][nv]);
+       #if IRRADIATION
+       rhs[j][FIR] = 0.;
+       #endif
+@@ -364,6 +367,7 @@
+ 
+       #if RADIATION
+       NMHD_LOOP(nv) rhs[k][nv] = -dtdV*(fA[k][nv] - fA[k-1][nv]);
++      NSCL_LOOP(nv) rhs[k][nv] = -dtdV*(fA[k][nv] - fA[k-1][nv]);
+       #if IRRADIATION
+       rhs[k][FIR] = 0.;
+       #endif
+--- Src/Time_Stepping/update_stage.c
++++ Src/Time_Stepping/update_stage.c
+@@ -281,6 +281,9 @@
+           Uc[k][j][i][nv] += les_rhs[nv][k][j][i];
+           #endif
+         }
++        #if RADIATION_NR
++        NSCL_LOOP(nv) Uc[k][j][i][nv] += sweep.rhs[*ip][nv];
++        #endif
+       }
+       #ifdef CHOMBO
+       for ((*ip) = nbeg-1; (*ip) <= nend; (*ip)++){

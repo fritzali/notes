@@ -1,8 +1,0 @@
-pluto
-*.o
-*.dbl
-dbl.out
-restart.out
-diskfrac.out
-grid.out
-pluto.*.log
