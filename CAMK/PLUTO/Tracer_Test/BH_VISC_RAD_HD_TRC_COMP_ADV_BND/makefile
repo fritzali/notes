@@ -7,7 +7,7 @@
 pluto:                              # Default target
 
 ARCH         = Linux.mpicc.defs
-PLUTO_DIR    = ../../PLUTO
+PLUTO_DIR    = /home/fritza/pluto/PLUTO
 SRC          = $(PLUTO_DIR)/Src
 INCLUDE_DIRS = -I. -I$(SRC)
 VPATH        = ./:../Patch:$(SRC)/New:$(SRC):$(SRC)/Time_Stepping:$(SRC)/States
