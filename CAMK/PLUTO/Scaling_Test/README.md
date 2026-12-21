@@ -21,6 +21,7 @@ compute exactly the same steps, so their wall times can be compared directly.
 | `run_scaling.sh` | runs the test for a list of process counts and records the wall times |
 | `scaling.py` | evaluates the timings, prints two tables and writes both plots |
 | `results/` | timings, logs, hardware information and both plots |
+| `Server_Test/` | timings of the same test on a laptop, an Azure VM and `pepi`, and the AWS budget |
 
 ### 1. Setup
 
