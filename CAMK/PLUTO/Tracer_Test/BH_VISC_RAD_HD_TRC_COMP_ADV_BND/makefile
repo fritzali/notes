@@ -7,10 +7,10 @@
 pluto:                              # Default target
 
 ARCH         = Linux.mpicc.defs
-PLUTO_DIR    = /home/fritz/work/notebooks/CAMK/PLUTO/PLUTO
+PLUTO_DIR    = ../../PLUTO
 SRC          = $(PLUTO_DIR)/Src
 INCLUDE_DIRS = -I. -I$(SRC)
-VPATH        = ./:$(SRC)/New:$(SRC):$(SRC)/Time_Stepping:$(SRC)/States
+VPATH        = ./:../Patch:$(SRC)/New:$(SRC):$(SRC)/Time_Stepping:$(SRC)/States
 
 include $(PLUTO_DIR)/Config/$(ARCH)
 

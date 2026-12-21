@@ -1,14 +1,12 @@
 ## PLUTO Server Test
 
 This directory runs the high resolution setup of `FINAL` with the passive tracer fixed for
-nonrelativistic radiation. It serves two purposes: reference runs on server cores, which measure
-the core speed and the parallel scaling of the fixed setup for the AWS budget, and a long run that
-shows how much the physics changes when viscosity and opacities follow the advected tracer instead
-of the DiskFraction classifier.
+nonrelativistic radiation on server cores. The reference runs measure the core speed and the
+parallel scaling of the fixed setup for the AWS budget. They restart from output `2600` at 40000
+gravitational times and advance by 10 gravitational times, exactly as in the scaling test one
+directory up, so all timings can be compared directly.
 
-The reference runs restart from output `2600` at 40000 gravitational times and advance by 10
-gravitational times, exactly as in the scaling test one directory up, so all timings can be
-compared directly. The long run starts from t = 0 and runs to 40000 gravitational times.
+> *The long runs with the advected tracer, which started here, are in `../../Tracer_Test/`.*
 
 ### Contents
 
@@ -18,7 +16,7 @@ compared directly. The long run starts from t = 0 and runs to 40000 gravitationa
 | `visc_nu.c` `userdef_output.c` `flag_shock.c` `rad_step.c` | same as above |
 | `rhs.c` `update_stage.c` | patched copies of the PLUTO 4.4 patch 4 sources |
 | `pluto.ini` | reference runs, `tstop` set to `40010.0` |
-| `pluto_long.ini` | long run, copied from `../../FINAL/` |
+| `pluto_long.ini` | settings of the first long run, copied from `../../FINAL/` |
 | `makefile` | copied from `../`, `PLUTO_DIR` has to be set on each machine |
 | `bind.sh` | pins each MPI process to the CPU given in `CPU_LIST`, or to CPU n for rank n |
 | `run_scaling.sh` | copied from `../` |
@@ -231,38 +229,7 @@ the three dimensional pilot last, cover the difference.
 
 ![Wall time and cost of the AWS budget](results_pepi_tmp/budget.png)
 
-### 7. Long Run
-
-The long run starts from t = 0 with the settings of `FINAL` and runs on 16 processes on `pepi`,
-inside a `screen` session in the home directory:
-
-```
-screen -S pluto
-cd ~/Server_Test && mkdir -p long && cd long
-cp ../pluto ../pluto_long.ini .
-nice -n 10 mpirun -np 16 --bind-to none ../bind.sh ./pluto -i pluto_long.ini
-```
-
-The session is left with Ctrl+A and D and resumed with `screen -r pluto`. The progress can be
-followed from any login with
-
-```
-tail -f ~/Server_Test/long/pluto.0.log
-```
-
-The outputs 50 to 250, which are 1000 gravitational times, took 12.5 minutes, or 0.75 seconds per
-gravitational time, so the full run takes about 8.5 hours. The time step stays near 5.5 × 10⁻³, and
-the maximum Mach number reaches values of about 58000 in the first few hundred gravitational times,
-exactly as in the log of the original high resolution run. These come from cold and fast gas in the
-corona and near the inner boundary, where the density floor applies.
-
-> *The run writes about 11 GB, which fits into the home directory but not into the shared `/tmp`.*
-
-The outputs are compared with the high resolution run: surface density, accretion rate, the wave
-period of about 350 gravitational times, the inflow stream and the corona, and the tracer against
-`diskfrac`.
-
-### 8. Clean Up
+### 7. Clean Up
 
 On Azure, deleting the resource group of the machine removes the machine, its disk, its address and
 its network. The group `NetworkWatcherRG` that Azure creates automatically is free and may stay. On
