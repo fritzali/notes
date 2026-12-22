@@ -3,7 +3,7 @@
 Analysis of one or several PLUTO disk runs, see README.md.
 
     python analysis.py RUN               summary.txt and plots/ in the run directory
-    python analysis.py RUN_A RUN_B       side by side, with overlaid plots
+    python analysis.py RUN_A RUN_B       side by side, in comparison/RUN_A_RUN_B next to the runs
     python analysis.py RUN --print       only print, nothing is written
 
 To extend it, add one function with a decorator:
@@ -17,6 +17,7 @@ Data that a run does not have raises Missing, which only affects that entry.
 import argparse
 import hashlib
 import inspect
+import os
 import re
 import sys
 from functools import cached_property
@@ -1135,6 +1136,12 @@ def draw(runs, folder):
 
 # ------------------------------------------------------------------ main
 
+def by_name(path):
+    """Sort key, alphabetical with numbers by value, so that v1.9 comes before v1.10."""
+    parts = re.split(r'(\d+)', path.name.lower())
+    return [int(v) if k % 2 else v for k, v in enumerate(parts)], str(path)
+
+
 def main():
     p = argparse.ArgumentParser(description='Summary and plots of one or several PLUTO disk runs.')
     p.add_argument('runs', nargs='+', help='run directories')
@@ -1145,12 +1152,14 @@ def main():
     p.add_argument('--rebuild', action='store_true', help='reduce all outputs again')
     a = p.parse_args()
 
-    if len(a.runs) > len(COLORS):
+    paths = sorted({Path(path).resolve() for path in a.runs}, key=by_name)
+    if len(paths) > len(COLORS):
         sys.exit(f'at most {len(COLORS)} runs at once')
-    runs = [Run(path, a.tmax, a.steady, a.rebuild, not a.dry) for path in a.runs]
+    parent = Path(os.path.commonpath([path.parent for path in paths]))
+    runs = [Run(path, a.tmax, a.steady, a.rebuild, not a.dry) for path in paths]
     if len({run.label for run in runs}) < len(runs):
         for run in runs:
-            run.label = str(run.path)
+            run.label = str(run.path.relative_to(parent))
     exact = all(run.has_budget for run in runs)
     for run in runs:
         run.exact = exact
@@ -1159,11 +1168,12 @@ def main():
     print(text, end='')
     if a.dry:
         return
-    out = a.out or (runs[0].path if len(runs) == 1 else Path('comparison_' + '_'.join(r.path.resolve().name for r in runs)))
+    name = '_'.join(run.label.replace(os.sep, '-') for run in runs)
+    out = a.out or (paths[0] if len(runs) == 1 else parent / 'comparison' / name)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'summary.txt').write_text(text)
     draw(runs, out / 'plots')
-    print(f'\nwritten to {out}/summary.txt and {out}/plots/')
+    print(f'\nwritten to {os.path.relpath(out)}/')
 
 
 if __name__ == '__main__':

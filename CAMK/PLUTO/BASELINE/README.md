@@ -101,8 +101,11 @@ python analysis.py . --print
 ```
 
 The first writes `summary.txt` and `plots/` into the run directory. The second puts both runs side
-by side, overlays the plots and writes to a new `comparison_*` directory. The third only prints the
-summary and writes nothing.
+by side, overlays the plots and writes to `comparison/` in the shared parent directory of the runs.
+The third only prints the summary and writes nothing.
+
+Runs are always sorted by name, so their order in the command does not matter. Both `v1.0 v1.1` and
+`v1.1 v1.0` write to `comparison/v1.0_v1.1/`.
 
 | Option | Effect |
 |---|---|
