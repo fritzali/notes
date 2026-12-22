@@ -213,9 +213,14 @@ class Run:
 
     @cached_property
     def marker(self):
-        """Variable that separates disk and corona, an unadvected tracer keeps rho q in every cell."""
+        """
+        Variable that separates disk and corona. A tracer that is not advected keeps rho q in every
+        cell or leaves the range from 0 to 1, which is checked in a sample of the outputs.
+        """
         first, last = self.frame(self.outs[0]), self.frame(self.outs[-1])
-        if 'tr1' in first.names:
+        sample = self.outs[np.linspace(0, self.outs.size - 1, min(20, self.outs.size)).astype(int)]
+        inside = lambda q: bool(np.all((q > -1e-3) & (q < 1.0 + 1e-3)))
+        if 'tr1' in first.names and all(inside(self.frame(n)['tr1']) for n in sample):
             a, b = first['rho'] * first['tr1'], last['rho'] * last['tr1']
             disk = first['tr1'] > 0.5
             if disk.any() and np.median(np.abs(b[disk] / a[disk] - 1.0)) > 1e-9:
