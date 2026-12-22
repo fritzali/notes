@@ -20,6 +20,7 @@ change of the geometry, like the half plane or equatorial runs, starts version 2
 | `pluto.ini` | run settings, `tstop` set to `50000.0` |
 | `makefile` | uses `PLUTO_DIR = ../PLUTO`, the local copies come first in `VPATH` |
 | `bind.sh` | pins each MPI process to a chosen logical CPU |
+| `analysis.py` | prints a summary of one or several runs and draws their plots |
 
 ### 1. Changes
 
@@ -87,3 +88,59 @@ the baseline.
 | mass budget against the change of total mass | closes to 5 × 10⁻¹⁰ |
 | same with the density floor raised to 10⁻⁴ | closes to 5 × 10⁻¹⁰ with a floor term of 10⁻⁵ |
 | serial wall time | 35.0 s against 37.7 s for BND |
+
+### 5. Analysis
+
+`analysis.py` replaces the notebook for routine checks and needs only `numpy`, `scipy` and
+`matplotlib`. It takes one or several run directories:
+
+```
+python analysis.py .
+python analysis.py . ../Tracer_Test/BH_VISC_RAD_HD_TRC_COMP_ADV_BND
+python analysis.py . --print
+```
+
+The first writes `summary.txt` and `plots/` into the run directory. The second puts both runs side
+by side, overlays the plots and writes to a new `comparison_*` directory. The third only prints the
+summary and writes nothing.
+
+| Option | Effect |
+|---|---|
+| `--print` | print the summary only, no files and no plots |
+| `--tmax T` | ignore outputs after `T`, to compare runs of different length |
+| `--steady T` | start the averages at `T` instead of using the relaxation test |
+| `--out DIR` | write to another directory |
+| `--rebuild` | reduce all outputs again |
+
+Grid, parameters, times and variables are read from the files of the run. Each output is reduced
+once and kept in `analysis_series.npz`, so later calls take seconds. What a run does not provide is
+listed as not available together with the reason, and the rest is still computed.
+
+The disk is where the tracer is above 0.5. For older runs, whose tracer is not advected, the
+classifier is used in the same way. The notebook weights with the classifier itself, so the disk
+mass and thickness differ slightly from it. Rates come from `budget.out` if all given runs have one,
+and from the cell centers otherwise. The averages start once disk mass, radiation energy, accretion
+rate and luminosity have relaxed. A run that has not relaxed is marked, and its last 20 percent are
+used.
+
+New diagnostics are single functions, which appear in the summary and the plots on their own:
+
+```
+@reducer
+def reduce_speed(F, run):
+    return dict(v_max=np.abs(F['vx1']).max())
+
+@diagnostic('Speed')
+def speed_rows(run):
+    yield 'largest radial speed', *run.mean(run.uniform('v_max')), 'c'
+
+@figure('speed', lambda n: (8.0, 3.0))
+def plot_speed(runs, fig):
+    ax = fig.subplots()
+    panel(ax, runs, lambda r: (r.tu, r.uniform('v_max')), 'Largest Radial Speed', r'$v\ /\ c$')
+    time_axes([ax], runs)
+```
+
+A reducer turns one output into numbers or radial profiles, a diagnostic gives rows with name,
+value, error and unit, and a figure draws one image for all runs. Only the new series is computed
+when a reducer is added or changed.
