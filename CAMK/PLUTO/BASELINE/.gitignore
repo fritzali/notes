@@ -1,4 +1,3 @@
 pluto
 *.o
 *.dbl
-analysis_series.npz
