@@ -2,6 +2,17 @@
 
 This directory documents the installation and basic usage of the PLUTO code.
 
+### Contents
+
+| Folder | Purpose |
+|---|---|
+| `Test_Problems/` | first runs of the PLUTO test problems |
+| `Simulation_Main/` | internship runs of the disk around the black hole and their analysis |
+| `FINAL/` | final high resolution setup with radiation, used for the report |
+| `Scaling_Test/` | run time against the number of processes, cluster and cloud estimates |
+| `Tracer_Test/` | tracer patch for radiation runs and the runs that test it |
+| `environment.yaml` | Python environment for the analysis notebooks |
+
 ### Setup
 
 1. Download the current release here: [The PLUTO Code for Astrophysical GasDynamics](https://plutocode.ph.unito.it/)
@@ -43,7 +54,7 @@ This directory documents the installation and basic usage of the PLUTO code.
 ---
 
 > [!CAUTION]
-> Passive scalars in PLUTO 4.4 Patch 4 are never advected when nonrelativistic radiation `RADIATION_NEWTON_NR_RAD` is enabled with HD or MHD physics. The tracer in the `BH_VISC_RAD_HD_TRC*` runs only follows the density changes and does not show where disk material went. Runs without radiation are not affected.
+> Passive scalars in PLUTO 4.4 Patch 4 are never advected when nonrelativistic radiation `RADIATION_NEWTON_NR_RAD` is enabled with HD or MHD physics. The tracer in the `BH_VISC_RAD_HD_TRC*` runs only follows the density changes and does not show where disk material went. Runs without radiation are not affected. The fix is described below and tested in `Tracer_Test/`.
 
 ### Passive Tracer & Radiation Physics
 
@@ -105,3 +116,7 @@ The `FINAL` setup was run serially on its 120 by 90 grid to a time of 2 which ta
 | difference in fluid and radiation variables | none | none |
 
 The patch changes only the tracer. MPI parallel and magnetic runs, as well as several tracers at once were not tested, but they go through the same patched lines, so they should work without issues.
+
+#### Outcome
+
+The patched files are kept in `Tracer_Test/Patch/` and are picked up by the run makefiles through `VPATH`, so the PLUTO source itself stays unchanged. Once the tracer is advected, it also needs a source at the boundary. With the tracer copied from the last cell at the outer edge, coronal gas flowed in and diluted the disk tracer to about 0.2 by 15000 gravitational times. Setting the tracer to 1 in the supplied disk material and to 0 in other inflow fixes this. With the patch and this boundary, the run reaches the same steady state as the classifier run `HR` within a few percent and relaxes about 4000 gravitational times earlier. The bug was reported upstream in December 2026 and is reportedly fixed, but the public release is still 4.4 Patch 4.
