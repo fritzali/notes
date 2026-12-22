@@ -120,11 +120,11 @@ once and kept in `analysis_series.npz`, so later calls take seconds. What a run 
 listed as not available together with the reason, and the rest is still computed.
 
 The disk is where the tracer is above 0.5. For older runs, whose tracer is not advected, the
-classifier is used in the same way. The notebook weights with the classifier itself, so the disk
-mass and thickness differ slightly from it. Rates come from `budget.out` if all given runs have one,
-and from the cell centers otherwise. The averages start once disk mass, radiation energy, accretion
-rate and luminosity have relaxed. A run that has not relaxed is marked, and its last 20 percent are
-used.
+classifier is used in the same way. The notebooks weight with the classifier itself, which is small
+but not zero in the corona. Thin gas near the pole then dominates their H/R, which is 1.4 to 2.4 times
+the value given here. Rates come from `budget.out` if all given runs have one, and from the cell
+centers otherwise. The averages start once disk mass, radiation energy, accretion rate and
+luminosity have relaxed. A run that has not relaxed is marked, and its last 20 percent are used.
 
 New diagnostics are single functions, which appear in the summary and the plots on their own:
 
