@@ -301,9 +301,16 @@ class Run:
         return np.diff(cumulative[k] * (1.0 - w) + cumulative[k + 1] * w, axis=0) / self.dt
 
     def uniform(self, key):
+        """Time means in the bins, gaps in a series only affect the bins they fill by more than half."""
         x = np.asarray(self.raw(key), dtype=float)
         h = np.diff(self.t).reshape((-1,) + (1,) * (x.ndim - 1))
-        return self.binned(self.t, np.concatenate([np.zeros_like(x[:1]), np.cumsum(0.5 * h * (x[1:] + x[:-1]), axis=0)]))
+        total = lambda y: self.binned(self.t, np.concatenate([np.zeros_like(x[:1]), np.cumsum(h * y, axis=0)]))
+        y = 0.5 * (x[1:] + x[:-1])
+        valid = np.isfinite(y)
+        if valid.all():
+            return total(y)
+        share = total(valid.astype(float))
+        return np.where(share > 0.5, total(np.where(valid, y, 0.0)) / np.maximum(share, 0.5), np.nan)
 
     # -------------------------------------------------------------- budget
 
@@ -817,6 +824,7 @@ def summary(runs):
     names = [name for table in tables for _, rows in table for name in rows]
     w = max(map(len, names)) + 3
     cols = [max(len(run.label), *(len(v) for _, rows in table for v in rows.values())) + 3 for run, table in zip(runs, tables)]
+    marked = False
     lines = [' ' * (w + 2) + ''.join(f'{run.label:<{c}}' for run, c in zip(runs, cols)).rstrip()]
     for section in zip(*tables):
         rows = list(dict.fromkeys(name for _, r in section for name in r))
@@ -824,8 +832,9 @@ def summary(runs):
         for name in rows:
             values = [r.get(name, '-') for _, r in section]
             differ = section[0][0] == 'Setup' and len(set(values)) > 1
+            marked |= differ
             lines.append(('* ' if differ else '  ') + f'{name:<{w}}' + ''.join(f'{v:<{c}}' for v, c in zip(values, cols)).rstrip())
-    if len(runs) > 1:
+    if marked:
         lines += ['', '* setup differs between the runs']
     return '\n'.join(lines) + '\n'
 
