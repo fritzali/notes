@@ -604,8 +604,8 @@ def reduce_tracer(F, run):
 @diagnostic('Setup')
 def setup_rows(run):
     yield 'grid', f'{run.shape[0]} x {run.shape[1]}', None, ''
-    yield 'radial range', f'{run.re[0]:g} to {run.re[-1]:g}', None, 'r_g'
-    yield 'polar range', f'{np.degrees(run.the[0]):g} to {np.degrees(run.the[-1]):g}', None, 'deg'
+    yield 'radial range', f'{tidy(run.re[0])} to {tidy(run.re[-1])}', None, 'r_g'
+    yield 'polar range', f'{tidy(np.degrees(run.the[0]))} to {tidy(np.degrees(run.the[-1]))}', None, 'deg'
     for name in ('RECONSTRUCTION', 'TIME_STEPPING', 'LIMITER'):
         if name in run.defs:
             yield name.lower().replace('_', ' '), run.defs[name].split()[0], None, ''
@@ -622,7 +622,7 @@ def data_rows(run):
     yield 'outputs', f'{run.t.size}' + (f', {run.dropped} incomplete' if run.dropped else ''), None, ''
     yield 'time range', f'{run.t[0]:.0f} to {run.t[-1]:.0f}', None, 't_g'
     lo, hi = np.percentile(h, [5, 95])
-    yield 'output cadence', f'{lo:.3g}' + (f' to {hi:.3g}' if hi > 1.1 * lo else ''), None, 't_g'
+    yield 'output cadence', f'{lo:.3g} to {hi:.3g}' if hi > 1.1 * lo else f'{h.mean():.3g}', None, 't_g'
     yield 'disk defined by', {'tr1': 'tracer', 'diskfrac': 'classifier', None: 'nothing'}[run.marker], None, ''
     yield 'rates taken from', 'face fluxes' if run.exact else 'cell centers', None, ''
 
@@ -783,10 +783,16 @@ def heating_ratio(run):
 
 # ------------------------------------------------------------------ summary
 
+def tidy(x):
+    """Short text without rounding errors such as 1.8e-13 instead of 0."""
+    return f'{round(float(x), 4) + 0.0:g}'
+
+
 def number(x, digits=4):
-    if x == 0 or 1e-3 <= abs(x) < 1e6:
-        text = f'{x:.{digits}g}' if abs(x) < 10**digits else f'{x:.0f}'
-        return text
+    if x == round(x) and abs(x) < 1e6:
+        return f'{x + 0.0:.0f}'
+    if 1e-3 <= abs(x) < 1e6:
+        return f'{x:#.{digits}g}' if abs(x) < 10**(digits - 1) else f'{x:.0f}'
     return f'{x:.{digits - 1}e}'
 
 
@@ -801,7 +807,7 @@ def cell(value, err, unit):
         return 'not available'
     text = number(value)
     if err is not None and np.isfinite(err):
-        if 1e-3 <= abs(value) < 1e4 and err > 1e-5 * abs(value):
+        if 1e-3 <= abs(value) < 1e4 and err > 1e-7 * abs(value):
             places = min(max(1 - int(np.floor(np.log10(err))), 0), 8)
             text = f'{value:.{places}f} +- {err:.{places}f}'
         else:
@@ -846,6 +852,7 @@ def summary(runs):
 
 # ------------------------------------------------------------------ plots
 
+FAINT = (dict(lw=0.9, alpha=0.6), dict(lw=0.9, alpha=0.3))    # companion curves
 COLORS = ('steelblue', 'firebrick', 'olivedrab', 'goldenrod', 'rebeccapurple', 'dimgray')
 
 
@@ -856,7 +863,7 @@ def style():
         'font.size': 10, 'axes.labelsize': 10, 'axes.titlesize': 10, 'xtick.labelsize': 9, 'ytick.labelsize': 9,
         'legend.fontsize': 9, 'legend.frameon': False, 'lines.linewidth': 1.2, 'savefig.dpi': 200,
         'xtick.minor.visible': True, 'ytick.minor.visible': True, 'axes.formatter.limits': (-4, 6),
-        'axes.formatter.use_mathtext': True})
+        'axes.formatter.use_mathtext': True, 'axes.formatter.useoffset': False})
 
 
 def plain(v, pos=None):
@@ -888,13 +895,22 @@ def scientific(v):
     return rf'$10^{{{e}}}$' if abs(m - 1) < 1e-6 else rf'${m:.2g}\times 10^{{{e}}}$'
 
 
+def round_ticks(fig):
+    """Steps of 1, 2 or 5 on all linear axes, without 2.5 and 7.5."""
+    from matplotlib.ticker import AutoLocator, MaxNLocator
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            if type(axis.get_major_locator()) is AutoLocator:
+                axis.set_major_locator(MaxNLocator('auto', steps=[1, 2, 5, 10]))
+
+
 def limits(ax, curves, log=False, zero=False):
-    """Axis limits from the central 98 percent of all curves, so spikes do not hide the rest."""
+    """Axis limits, on linear axes from the central 98 percent of all curves, so spikes do not hide the rest."""
     y = np.concatenate([np.ravel(c)[np.isfinite(np.ravel(c))] for c in curves]) if curves else np.array([])
     y = y[y > 0] if log else y
     if y.size == 0:
         return
-    lo, hi = np.percentile(y, [1, 99])
+    lo, hi = (y.min(), y.max()) if log else np.percentile(y, [1, 99])
     if log:
         lo, hi = lo / 1.4, hi * 1.4
         ax.set_yscale('log')
@@ -908,30 +924,34 @@ def limits(ax, curves, log=False, zero=False):
     ax.set_ylim(lo - pad * (not zero or lo < 0), hi + pad * (not zero or hi > 0))
 
 
-def panel(ax, runs, get, title, unit='', log=False, zero=False, extra=(), name=None, ref=None):
-    """One quantity for all runs, get(run) gives x and y, extra adds dashed or dotted companions."""
+def panel(ax, runs, get, title, unit='', log=False, zero=False, extra=(), name=None, ref=None, steady=False):
+    """
+    One quantity for all runs, get(run) gives x and y, extra adds thin and fainter companions. With
+    steady, the axis fits the averaging window with room above it, and the start may leave the panel.
+    """
     ax.set_title(title, loc='left')
     ax.set_ylabel(unit)
     curves, reasons = [], []
     for run, color in zip(runs, COLORS):
         try:
             x, y = get(run)
-            ax.plot(x, y, color=color)
-            curves.append(y)
-            for (_, func), ls in zip(extra, ('--', ':')):
+            ax.plot(x, y, color=color, alpha=0.8 if len(runs) > 1 else 1.0)
+            late = y[(x >= run.window[0]) & np.isfinite(y)] if steady else y[:0]
+            curves.append(np.append(late, 1.3 * late.max()) if late.size else y)
+            for (_, func), faint in zip(extra, FAINT):
                 x, y = func(run)
-                ax.plot(x, y, color=color, ls=ls, lw=0.9)
+                ax.plot(x, y, color=color, **faint)
                 curves.append(y)
         except Missing as err:
             reasons.append(str(err))
     if curves and ref is not None:
-        ax.axhline(ref, color='gray', lw=0.8, ls='--', zorder=0)
+        ax.axhline(ref, color='k', lw=0.8, alpha=0.4, zorder=0)
         curves.append(np.full(max(map(len, curves)), ref))
     if curves:
         limits(ax, curves, log, zero)
         if extra:
-            for label, ls in [(name, '-')] + [(label, ls) for (label, _), ls in zip(extra, ('--', ':'))]:
-                ax.plot([], [], color='k', lw=1.0, ls=ls, label=label)
+            for label, faint in [(name, {})] + [(label, faint) for (label, _), faint in zip(extra, FAINT)]:
+                ax.plot([], [], color='k', label=label, **faint)
             ax.legend(loc='lower right', bbox_to_anchor=(1.0, 1.0), ncol=3, borderpad=0.1, borderaxespad=0.1,
                       handlelength=1.6, columnspacing=1.0)
     else:
@@ -945,11 +965,11 @@ def unavailable(ax, reason):
 
 
 def time_axes(axs, runs, label=True):
-    """Shared time axis, a dotted line marks the start of the averages."""
+    """Shared time axis, a thin line marks the start of the averages."""
     for ax in axs:
         ax.set_xlim(min(r.t[0] for r in runs), max(r.t[-1] for r in runs))
         for run, color in zip(runs, COLORS):
-            ax.axvline(run.window[0], color=color, ls=':', lw=0.9, zorder=0)
+            ax.axvline(run.window[0], color=color, lw=0.8, alpha=0.5, zorder=0)
         ax.ticklabel_format(axis='x', style='plain')
         if label:
             ax.set_xlabel(r'$t\ /\ t_g$')
@@ -978,14 +998,14 @@ def smooth(run, X, span=1000.0):
 @figure('accretion', lambda n: (8.0, 7.5))
 def plot_accretion(runs, fig):
     axs = fig.subplots(3, 1, sharex=True)
-    panel(axs[0], runs, lambda r: (r.tu, r.mdot * r.to_medd), 'Accretion Rate', r'$\dot M\ /\ \dot M_\mathrm{Edd}$', zero=True)
-    panel(axs[1], runs, lambda r: (r.tu, r.lum * r.to_ledd), 'Luminosity', r'$L\ /\ L_\mathrm{Edd}$', zero=True)
+    panel(axs[0], runs, lambda r: (r.tu, r.mdot * r.to_medd), 'Accretion Rate', r'$\dot M\ /\ \dot M_\mathrm{Edd}$', zero=True, steady=True)
+    panel(axs[1], runs, lambda r: (r.tu, r.lum * r.to_ledd), 'Luminosity', r'$L\ /\ L_\mathrm{Edd}$', zero=True, steady=True)
 
     def efficiency(run):
         t, m = smooth(run, run.mdot)
         L = smooth(run, run.lum)[1]
         return t, np.where(m > 0.05 * np.median(np.abs(m)), L / np.where(m > 0, m, 1.0), np.nan)
-    panel(axs[2], runs, efficiency, 'Efficiency, Running Mean', r'$L\ /\ \dot M c^2$', zero=True, ref=1.0 / 16.0)
+    panel(axs[2], runs, efficiency, 'Efficiency, Running Mean', r'$L\ /\ \dot M c^2$', zero=True, ref=1.0 / 16.0, steady=True)
     time_axes(axs, runs, label=False)
     axs[2].set_xlabel(r'$t\ /\ t_g$')
 
@@ -999,7 +1019,7 @@ def plot_budget(runs, fig):
 
     def total(key, sign=1.0):
         return lambda r: (r.budget[0], sign * r.budget[1][key])
-    panel(axs[1, 0], runs, lambda r: (r.edges[1:], np.cumsum(r.mdot) * r.dt), 'Accreted Mass', mass, zero=True)
+    panel(axs[1, 0], runs, lambda r: (r.edges, np.append(0.0, np.cumsum(r.mdot)) * r.dt), 'Accreted Mass', mass, zero=True)
     panel(axs[1, 1], runs, total('M_out', -1.0), 'Mass Supplied at the Outer Edge', mass, zero=True)
     panel(axs[2, 0], runs, total('M_dfloor'), 'Mass Added by the Floor', mass, zero=True)
     panel(axs[2, 1], runs, lambda r: (r.tu, 100.0 * r.uniform('floor_cells')), 'Cells at the Floor', 'percent', zero=True)
@@ -1036,7 +1056,8 @@ def plot_profiles(runs, fig):
 
 
 def image_axes(ax, run, runs):
-    ax.set_title(run.label if len(runs) > 1 else '', loc='left', color=COLORS[runs.index(run)])
+    if len(runs) > 1:
+        ax.set_title(run.label, loc='left', color=COLORS[runs.index(run)])
 
 
 @figure('maps', lambda n: (10.0, 0.9 + 2.9 * n))
@@ -1101,6 +1122,7 @@ def plot_oscillation(runs, fig):
     if panel(axs[0], runs, get('f', 'spec'), 'Surface Density Spectrum', 'power', zero=True):
         axs[0].set_ylim(0.0, 1.08 * max(ln.get_ydata().max() for ln in axs[0].lines))
         axs[0].set_xlim(0.0, 12.0)
+        axs[0].set_xticks(range(0, 13, 2))
     axs[0].set_xlabel(r'$f\ /\ 10^{-3}\,t_g^{-1}$')
     panel(axs[1], runs, get('r', 'rms'), 'Wave Amplitude', 'rms', zero=True)
     panel(axs[2], runs, get('r', 'delay'), 'Arrival Time', r'$\Delta t\ /\ t_g$')
@@ -1142,7 +1164,8 @@ def draw(runs, folder):
             func(runs, fig)
             if len(runs) > 1:
                 run_legend(fig, runs)
-            fig.savefig(folder / f'{name}.png')
+            round_ticks(fig)
+            fig.savefig(folder / f'{name}.png', bbox_inches='tight', pad_inches=0.08)
         except Exception as err:
             print(f'figure {name} failed: {type(err).__name__}: {err}', file=sys.stderr)
         plt.close(fig)
