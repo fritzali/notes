@@ -1125,9 +1125,17 @@ def image_axes(ax, run, runs):
         ax.set_title(run.label, loc='left', color=COLORS[runs.index(run)])
 
 
+def without_black(name):
+    """Color map without its darkest part, so that black is left for the hole."""
+    from matplotlib import colormaps
+    from matplotlib.colors import ListedColormap
+    return ListedColormap(colormaps[name](np.linspace(0.13, 1.0, 256)))
+
+
 @figure('maps', lambda n: (10.0, 0.9 + 2.9 * n))
 def plot_maps(runs, fig):
     from matplotlib.colors import LogNorm
+    from matplotlib.patches import Circle
     axs = fig.subplots(len(runs), 2, squeeze=False, sharex=True, sharey=True)
     size = min(20.0, max(r.re[-1] for r in runs))
     norms = LogNorm(min(r.par.get('DFLOOR', 1e-7) for r in runs), 0.2), LogNorm(1e4, 1e12)
@@ -1135,7 +1143,8 @@ def plot_maps(runs, fig):
     for row, run in zip(axs, runs):
         X, Z = run.re[:, None] * np.sin(run.the), run.re[:, None] * np.cos(run.the)
         for ax, field, norm, cmap in zip(row, run.maps, norms, ('magma', 'inferno')):
-            images.append(ax.pcolormesh(X, Z, field, norm=norm, cmap=cmap, rasterized=True))
+            images.append(ax.pcolormesh(X, Z, field, norm=norm, cmap=without_black(cmap), rasterized=True))
+            ax.add_patch(Circle((0.0, 0.0), run.re[0], color='k', lw=0))
             ax.set_aspect('equal')
             ax.set_xlim(0.0, size)
             ax.set_ylim(0.0 if all(r.hemi == 2 for r in runs) else -0.5 * size, 0.5 * size)
