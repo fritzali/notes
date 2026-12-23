@@ -36,6 +36,7 @@ TOL_RELAX = 0.02             # used where the strict test fails on noise
 TOL_EQ = 0.2                 # tolerance of the inflow equilibrium
 DISK_MIN = 0.5               # tracer above which gas counts as disk
 R_TABLE = (10.0, 15.0, 20.0)
+R_ANGLE = (5.0, 10.0, 20.0)   # radii of the angular profiles
 R_WAVE = (4.0, 25.0)
 R_PHASE = (7.0, 15.0)
 WELCH_TSEG = 2500.0
@@ -590,6 +591,13 @@ def reduce_disk(F, run):
 
 
 @reducer
+def reduce_angles(F, run):
+    k = [int(np.argmin(np.abs(run.r - r0))) for r0 in R_ANGLE]
+    rho = F['rho'][k]
+    return dict(a_rho=rho, a_flux=rho * F['vx1'][k], a_temp=run.K_T * F['prs'][k] / rho)
+
+
+@reducer
 def reduce_tracer(F, run):
     if run.marker != 'tr1':
         raise Missing('no advected tracer in the output')
@@ -1053,6 +1061,63 @@ def plot_profiles(runs, fig):
     panel(axs[2, 1], runs, lambda r: (r.r, np.where(r.r > 4.0, heating_ratio(r), np.nan)), 'Midplane Heating over Cooling',
           r'$q^+\ /\ \Lambda$', zero=True, ref=1.0)
     radius_axes(axs.flat, runs)
+
+
+def symlog_axis(ax, curves, linear):
+    """Logarithmic in both directions with a linear part around zero, ticks at powers of ten."""
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
+    y = np.concatenate([c[np.isfinite(c)] for c in curves])
+    top, low = max(1.5 * y.max(), 2.0 * linear), min(1.5 * y.min(), -2.0 * linear)
+    ax.set_yscale('symlog', linthresh=linear, linscale=0.5)
+    ax.set_ylim(low, top)
+    powers = [linear * 10.0**k for k in range(int(np.log10(max(top, -low) / linear) + 1e-9) + 1)]
+    ticks = [v for v in [-v for v in powers[::-1]] + [0.0] + powers if low <= v <= top]
+    ax.yaxis.set_major_locator(FixedLocator(ticks))
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, p: plain(v).replace('-', '\N{MINUS SIGN}')))
+
+
+@figure('angles', lambda n: (11.0, 10.5))
+def plot_angles(runs, fig):
+    """Mean profiles over the angle above the midplane, one dot per cell, on an axis stretched at the disk."""
+    axs = fig.subplots(4, len(R_ANGLE), sharex=True, sharey='row')
+
+    def profile(key, k, scale=lambda run: 1.0):
+        def get(run):
+            run.at_radius(R_ANGLE[k])
+            y = scale(run) * run.mean(run.uniform(key)[:, k])[0]
+            return np.abs(90.0 - np.degrees(run.th)), y
+        return get
+
+    def speed(k):
+        def get(run):
+            x, flux = profile('a_flux', k)(run)
+            return x, flux / profile('a_rho', k)(run)[1]
+        return get
+
+    inflow = lambda k: profile('a_flux', k, lambda run: -4.0 * np.pi * run.r[run.at_radius(R_ANGLE[k])]**2 * run.to_medd)
+    rows = (('Density', r'$\rho\ /\ \rho_0$', lambda k: profile('a_rho', k), dict(log=True)),
+            ('Mass Inflow', r'$-4\pi r^2 \rho v_r\ /\ \dot M_\mathrm{Edd}$', inflow, {}),
+            ('Radial Velocity', r'$v_r\ /\ c$', speed, dict(ref=0.0)),
+            ('Gas Temperature', r'$T\ /\ \mathrm{K}$', lambda k: profile('a_temp', k), dict(log=True)))
+    for row, (title, unit, get, kw) in zip(axs, rows):
+        shown = [ax for k, ax in enumerate(row)
+                 if panel(ax, runs, get(k), f'{title} at r = {R_ANGLE[k]:g}', unit if k == 0 else '', **kw)]
+        lines = [line for ax in shown for line in ax.lines if len(line.get_ydata()) > 2]
+        for line in lines:
+            line.set(marker='.', ms=3.0)
+        curves = [np.asarray(line.get_ydata()) for line in lines]
+        if curves and title == 'Mass Inflow':
+            symlog_axis(row[0], curves, 0.001)
+        elif curves:
+            limits(row[0], curves, kw.get('log', False))
+    for ax in axs.flat:
+        ax.set_xscale('function', functions=(lambda x: np.sqrt(np.maximum(x, 0.0)), np.square))
+        ax.set_xlim(0.0, 90.0)
+        ax.set_xticks([0, 1, 5, 15, 30, 60, 90])
+        ax.set_xticks([2, 3, 4, 10, 20, 45, 75], minor=True)
+    for ax in axs[-1]:
+        ax.set_xlabel('angle above the midplane / deg')
 
 
 def image_axes(ax, run, runs):
