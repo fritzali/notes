@@ -1,149 +1,116 @@
 ## PLUTO Baseline
 
-This directory holds version 1.0 of the radiation run, the exact setup the new project starts
-from. It is the `BH_VISC_RAD_HD_TRC_COMP_ADV_BND` run of `../Tracer_Test/` with the DiskFraction
-classifier removed and a budget output added. Viscosity and opacities follow the advected tracer,
-which is set to 1 in the disk material supplied at the outer boundary and to 0 in other inflow.
+This directory marks the handoff from my internship at CAMK to independent work. It holds the last
+setup of the internship, cleaned up and run once more as a reference. The project continues in its
+own repository [here](https://github.com/fritzali/disks) and starts from this setup.
 
-Later versions count up by one decimal for every change of the setup, so the next one is 1.1. A
-change of the geometry, like the half plane or equatorial runs, starts version 2.0.
+The run evolves the inner part of a radiation pressure dominated disk around a black hole of 100
+million solar masses with PLUTO 4.4 Patch 4 in axial and equatorial symmetry. Viscosity and
+absorption act only in disk material, which is followed by an advected tracer.
 
 ### Contents
 
 | File | Purpose |
 |---|---|
-| `init.c` `definitions.h` `modifications.h` | setup with the budget counters, classifier removed |
-| `visc_nu.c` `userdef_output.c` `flag_shock.c` | viscosity and output variables, `diskfrac` removed |
-| `rhs.c` `update_stage.c` | tracer patch of `../Tracer_Test/Patch/`, mass through the radial faces |
-| `rad_rhs.c` | PLUTO radiation fluxes with the radiation energy through the radial faces |
-| `rad_step.c` | implicit radiation step with the gas energy given to the radiation |
-| `pluto.ini` | run settings, `tstop` set to `50000.0` |
-| `makefile` | uses `PLUTO_DIR = ../PLUTO`, the local copies come first in `VPATH` |
-| `bind.sh` | pins each MPI process to a chosen logical CPU |
-| `analysis.py` | prints a summary of one or several runs and draws their plots |
+| `init.c` `definitions.h` `modifications.h` | setup, boundaries, opacities and budget counters |
+| `visc_nu.c` `userdef_output.c` `flag_shock.c` | viscosity, output variables and shock flags |
+| `rhs.c` `update_stage.c` | PLUTO files, patched to advect the tracer with radiation |
+| `rad_rhs.c` `rad_step.c` | PLUTO radiation files with budget counters |
+| `pluto.ini` `makefile` | run settings and build |
+| `bind.sh` | pins each MPI process to one CPU |
+| `analysis.py` | summary and plots of one or several runs |
+| `summary.txt` `plots/` | results of the reference run |
 
-### 1. Changes
+### Origin
 
-All classifier code is gone, which is `DiskFraction()`, the reference profiles with their
-smoothing, `diskfrac.out` with saving and restoring on restart, `SeedTracer()` and the `diskfrac`
-output. The initial radiation field uses the tracer instead, which gives the same cells. The
-solution is therefore unchanged, and the test below gives bitwise the same data as BND.
+The setup grew in several steps, which are all kept in this repository:
 
-`Analysis()` still runs every step, but now only sums the viscous heating. All other terms are
-summed where PLUTO computes them. Each process keeps its own sums, which are combined only once
-per output, so no global reduction runs every step anymore.
+1. The runs in [`Simulation_Main`](../Simulation_Main) add viscosity, magnetic fields and radiation
+   one after another. With radiation the tracer did not move with the gas, so the DiskFraction
+   classifier was written to tell disk and corona apart from their physical properties.
+2. The high resolution radiation run with this classifier is the main result of the internship. Its
+   setup is kept in [`FINAL`](../FINAL) and described in the report and presentation directories.
+3. The tracer problem turned out to be a bug in PLUTO. The runs in [`Tracer_Test`](../Tracer_Test)
+   fix it, let viscosity and absorption follow the tracer, and set the tracer of the gas that enters
+   at the outer boundary. They reach the same steady state as the classifier run within a few
+   percent.
+4. This directory takes the last of these runs, removes the classifier, which is no longer needed,
+   and adds the budget output and the analysis script. The physics is unchanged, and a short test
+   gave bitwise the same solution.
 
-### 2. Budget Output
+### Run
 
-`budget.out` gets one line per output with the sums since the previous output. All values are in
-code units, integrated over the interval and over the grid, which is one hemisphere per radian in
-azimuth like the PLUTO cell volumes, so full sphere values need a factor of 4π.
+<pre>
+make PLUTO_DIR=<i>path</i>
+mpirun --bind-to none -np 16 ./bind.sh ./pluto
+</pre>
+
+The run covers 50000 gravitational times and took about 10 hours with 16 processes on a CAMK
+workstation. The full outputs are not part of the repository, which only contains the reduced analyses.
+
+### Budget
+
+`budget.out` gets one line per output with the sums since the previous one in code units. The values
+cover one hemisphere per radian in azimuth, so a factor of 4π gives the full sphere.
 
 | Column | Quantity |
 |---|---|
-| 1, 2 | start and end of the interval |
-| 3 | mass through the inner face, positive inward |
-| 4 | mass through the outer face, positive outward |
-| 5 | radiation energy through the inner face, positive inward |
-| 6 | radiation energy through the outer face, positive outward |
-| 7 | mass added by the density floor |
-| 8 | gas energy added by the density floor |
-| 9 | gas energy added by the temperature floor |
-| 10 | viscous heating |
-| 11 | gas energy given to the radiation in the implicit step |
+| `1` `2` | start and end of the interval |
+| `3` `4` | mass through the inner face (inward) and outer face (outward) |
+| `5` `6` | radiation energy through the inner face (inward) and outer face (outward) |
+| `7` | mass added by the density floor |
+| `8` `9` | gas energy added by the density floor and by the temperature floor |
+| `10` | viscous heating, estimated from the cell center velocities |
+| `11` | gas energy given to the radiation |
 
-The face fluxes are taken from the flux arrays of the solver and the floor terms where the floor
-is applied, each with the weight of its stage in the RK2 update. With them, the change of the
-total mass between two outputs is exactly
+All terms except the viscous heating are summed where the solver computes them, so the change of the
+total mass follows exactly:
 
 ```
 dM = - M_in - M_out + M_floor
 ```
 
-Column 6 divided by the interval is the luminosity through the outer face. The viscous heating is
-computed from the cell center velocities with central differences, so it estimates the heating
-of the flow but is not the exact dissipation of the scheme.
+> *The first line holds the floor applied to the initial state.*
 
-> *The first line covers the interval from 0 to 0 and holds the floor applied to the initial
-state before the first output. After a restart, the lines continue from the restart time.*
-
-### 3. Run
-
-Build and start the run as for the other setups:
+### Analysis
 
 ```
-make
-mpirun -np 16 ./bind.sh ./pluto
+python analysis.py RUN
+python analysis.py RUN_A RUN_B
 ```
 
-### 4. Test
-
-The setup was built serially and run to t = 4 with an output every 1 t_g, once as BND and once as
-the baseline.
-
-| Check | Result |
-|---|---|
-| fluid, radiation and tracer variables against BND | bitwise identical at all 5 outputs |
-| tracer range | 0 to 1 |
-| mass budget against the change of total mass | closes to 5 × 10⁻¹⁰ |
-| same with the density floor raised to 10⁻⁴ | closes to 5 × 10⁻¹⁰ with a floor term of 10⁻⁵ |
-| serial wall time | 35.0 s against 37.7 s for BND |
-
-### 5. Analysis
-
-`analysis.py` replaces the notebook for routine checks and needs only `numpy`, `scipy` and
-`matplotlib`. It takes one or several run directories:
-
-```
-python analysis.py .
-python analysis.py . ../Tracer_Test/BH_VISC_RAD_HD_TRC_COMP_ADV_BND
-python analysis.py . --print
-```
-
-The first writes `summary.txt` and `plots/` into the run directory. The second puts both runs side
-by side, overlays the plots and writes to `comparison/` in the shared parent directory of the runs.
-The third only prints the summary and writes nothing.
-
-Runs are always sorted by name, so their order in the command does not matter. Both `v1.0 v1.1` and
-`v1.1 v1.0` write to `comparison/v1.0_v1.1/`.
+One run gets `summary.txt` and `plots/` in its own directory. Several runs are compared in
+`comparison/` next to them. The first call reads all outputs, later ones use the stored series.
 
 | Option | Effect |
 |---|---|
-| `--print` | print the summary only, no files and no plots |
-| `--tmax T` | ignore outputs after `T`, to compare runs of different length |
-| `--steady T` | start the averages at `T` instead of using the relaxation test |
-| `--out DIR` | write to another directory |
+| `--print` | print the summary only, write nothing |
+| <code>--tmax <i>time</i></code> | ignore outputs after set time |
+| <code>--steady <i>time</i></code> | start the averages at the set time instead of using the relaxation test |
+| <code>--out <i>path</i></code> | write to another directory at set path |
 | `--rebuild` | reduce all outputs again |
 
-Grid, parameters, times and variables are read from the files of the run. Each output is reduced
-once and kept in `analysis_series.npz`, so later calls take seconds. What a run does not provide is
-listed as not available together with the reason, and the rest is still computed.
+Gas counts as disk where the tracer is above one half. New diagnostics are added as single
+functions, as described at the top of the script.
 
-The disk is where the tracer is above 0.5. For older runs, whose tracer is not advected, the
-classifier is used in the same way. The notebooks weight with the classifier itself, which is small
-but not zero in the corona. Thin gas near the pole then dominates their H/R, which is 1.4 to 2.4
-times the value given here. Rates come from `budget.out` if all given runs have one, and from the
-cell centers otherwise. The averages start once disk mass, radiation energy, accretion rate and
-luminosity have relaxed. A run that has not relaxed is marked, and its last 20 percent are used.
+### Results
 
-New diagnostics are single functions, which appear in the summary and the plots on their own:
+| Quantity | Steady state |
+|---|---|
+| Accretion Rate (Eddington) | 0.0715 |
+| Luminosity (Eddington) | 0.0584 |
+| Radiative Efficiency | 0.051 |
+| Wave Period (Gravitational Times) | 347 |
+| Wave Phase Speed (Light Speed) | 0.0196 |
+| H/R (10 Gravitational Radii) | 0.029 |
 
-```
-@reducer
-def reduce_speed(F, run):
-    return dict(v_max=np.abs(F['vx1']).max())
+The averages start after 19100 gravitational times. The disk is in inflow equilibrium out to about
+18 gravitational radii, so results further out still depend on the outer boundary. The density floor
+adds about 8 percent of the accreted mass.
 
-@diagnostic('Speed')
-def speed_rows(run):
-    yield 'largest radial speed', *run.mean(run.uniform('v_max')), 'c'
+Two limits of the setup are known and left as they are:
 
-@figure('speed', lambda n: (8.0, 3.0))
-def plot_speed(runs, fig):
-    ax = fig.subplots()
-    panel(ax, runs, lambda r: (r.tu, r.uniform('v_max')), 'Largest Radial Speed', r'$v\ /\ c$')
-    time_axes([ax], runs)
-```
-
-A reducer turns one output into numbers or radial profiles, a diagnostic gives rows with name,
-value, error and unit, and a figure draws one image for all runs. Only the new series is computed
-when a reducer is added or changed.
+- The scale height is resolved by fewer than two cells at 10 gravitational radii.
+- The viscous force uses the arithmetic mean of the density between cells, which can drive thin gas
+  next to dense gas to runaway speeds. This most likely disrupts the disk early in the run and
+  delays the steady state, which itself is not affected.
