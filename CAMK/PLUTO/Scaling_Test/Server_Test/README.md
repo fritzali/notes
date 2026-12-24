@@ -1,236 +1,140 @@
 ## PLUTO Server Test
 
-This directory runs the high resolution setup of `FINAL` with the passive tracer fixed for
-nonrelativistic radiation on server cores. The reference runs measure the core speed and the
-parallel scaling of the fixed setup for the AWS budget. They restart from output `2600` at 40000
-gravitational times and advance by 10 gravitational times, exactly as in the scaling test one
-directory up, so all timings can be compared directly.
+This directory repeats the scaling test of the directory above with the fixed tracer, on a laptop, a
+cloud machine and a CAMK workstation. The results compare the speed of the processors, show the
+parallel scaling on equal cores and give the basis for a cloud computing budget.
 
-> *The long runs with the advected tracer, which started here, are in `../../Tracer_Test/`.*
+As in the original test, each run restarts from the steady state at 40000 gravitational times and
+advances by 10 gravitational times, so all timings can be compared directly.
 
 ### Contents
 
 | File | Purpose |
 |---|---|
-| `init.c` `definitions.h` `modifications.h` | setup of `../`, with the changes listed below |
-| `visc_nu.c` `userdef_output.c` `flag_shock.c` `rad_step.c` | same as above |
-| `rhs.c` `update_stage.c` | patched copies of the PLUTO 4.4 patch 4 sources |
-| `pluto.ini` | reference runs, `tstop` set to `40010.0` |
-| `pluto_long.ini` | settings of the first long run, copied from `../../FINAL/` |
-| `makefile` | copied from `../`, `PLUTO_DIR` has to be set on each machine |
-| `bind.sh` | pins each MPI process to the CPU given in `CPU_LIST`, or to CPU n for rank n |
-| `run_scaling.sh` | copied from `../` |
-| `scaling.py` | evaluates a results directory and computes the AWS budget, see below |
-| `results_laptop/` | reference run on the laptop |
-| `results_azure/` | reference run on an Azure virtual machine |
-| `results_pepi_tmp/` | scaling series on the CAMK workstation `pepi`, local disk |
-| `results_pepi_home/` | same series in the network home directory, disturbed |
+| `init.c` `definitions.h` `modifications.h` | setup, absorption follows the tracer |
+| `visc_nu.c` `userdef_output.c` `flag_shock.c` | viscosity, output variables and shock flags |
+| `rhs.c` `update_stage.c` `rad_step.c` | changed PLUTO files, the first two with the tracer fix |
+| `pluto.ini` `makefile` | run settings and build |
+| `pluto_long.ini` | settings for a full run |
+| `bind.sh` | pins each MPI process to one CPU |
+| `run_scaling.sh` | runs the test for a list of process counts and records the wall times |
+| `scaling.py` | evaluates the timings and computes the budget |
+| `results_laptop/` | one process on the laptop |
+| `results_azure/` | one process on an Azure cloud machine |
+| `results_pepi_tmp/` | full series on the workstation, local disk |
+| `results_pepi_home/` | full series on the workstation, network home directory |
 
-### 1. Changes From FINAL
+### Setup
 
-1. `rhs.c` and `update_stage.c` add the scalar update that PLUTO 4.4 skips when nonrelativistic
-   radiation is on. Local files take precedence over `$PLUTO_DIR/Src`, so the PLUTO installation
-   itself stays unchanged.
-2. `definitions.h` sets `USE_CMA NO`, since CMA divides the tracer flux by the tracer itself and
-   gives 0/0 with a single tracer.
-3. `visc_nu.c` and the opacities in `init.c` use the tracer, limited to the range 0 to 1, in place
-   of `DiskFraction()`. The threshold `F_OPAC_MIN` still applies.
-4. `init.c` has a new function `SeedTracer()`. After a restart it sets the tracer once from
-   `DiskFraction()`, because the tracer of the old runs is frozen. A fresh run keeps the tracer of
-   `Init()`, which matches the initial disk of `DiskFraction()` exactly.
-5. `bind.sh` pins rank n to CPU n unless `CPU_LIST` is set.
+The setup is the one of [`FINAL`](../../FINAL) with the tracer fix from the
+[`Tracer_Test`](../../Tracer_Test) directory. The tracer of the older runs never moved, so after the
+restart it is set once from the DiskFraction classifier. The classifier is otherwise only written as
+an output variable for comparison.
 
-`DiskFraction()` is still evaluated for the output variable `diskfrac`, so tracer and classifier can
-be compared.
-
-> *A test in the sandbox ran 333 steps from t = 0 to t = 2 serially. The tracer moved into 372
-> cells where it was zero, stayed within 0 to 1 up to rounding, and a restart at t = 2 seeded the
-> tracer and continued without problems.*
-
-### 2. Setup
-
-The reference runs need the restart files of the high resolution run, which exist only locally.
-From the repository root on the laptop, pack only the PLUTO sources and this directory, since the
-documentation of PLUTO consists of thousands of small files:
+The restart needs these files of the `BH_VISC_RAD_HD_TRC_COMP_FIX` run, which exist only locally:
 
 ```
-RUN=CAMK/PLUTO/Simulation_Main/BH_VISC_RAD_HD_TRC_COMP_FIX
-tar czf pluto_min.tgz -C CAMK/PLUTO PLUTO/Src PLUTO/Config
-tar czf server.tgz --exclude='*.o' --exclude=pluto --exclude='*.dbl' --exclude='*.out' \
-    --exclude=long --exclude='results*' -C CAMK/PLUTO/Scaling_Test Server_Test
+data.2600.dbl  restart.out  dbl.out  diskfrac.out  grid.out
 ```
 
-Copy both archives and the restart files `data.2600.dbl`, `restart.out`, `dbl.out`, `diskfrac.out`
-and `grid.out` of `$RUN` to the machine. On the machine, unpack, move the restart files into the
-directory and build:
+With them in this directory, the code is compiled as usual:
+
+<pre>
+make PLUTO_DIR=<i>path</i>
+</pre>
+
+The installation has to be PLUTO 4.4 Patch 4 because the changed files are copies from this version.
+
+### Machines
+
+| Machine | Processor | Physical Cores |
+|---|---|---|
+| Laptop | AMD Ryzen AI 7 350 (Zen 5) | 4 fast and 4 compact |
+| Azure | AMD EPYC 9V74 (Zen 4) | 1 uniform |
+| Workstation | AMD Ryzen 9 5950X (Zen 3) | 16 uniform |
+
+The Azure processor is of the same generation as the `c7a` instances of AWS, so its speed is used
+for the budget. The full hardware information is in the `hardware.txt` file of each results
+directory.
+
+### Run
+
+The laptop and the cloud machine only ran a single process, the workstation the full series:
 
 ```
-tar xzf pluto_min.tgz && tar xzf server.tgz
-mv data.2600.dbl restart.out dbl.out diskfrac.out grid.out Server_Test/
-cd Server_Test
-sed -i "s|^PLUTO_DIR .*|PLUTO_DIR    = $HOME/PLUTO|" makefile
-make clean && make -j4
-```
-
-> *Where PLUTO is already installed, the archive `pluto_min.tgz` is not needed, but the
-> installation has to be 4.4 patch 4, since `rhs.c` and `update_stage.c` are copies of exactly
-> this version.*
-
-### 3. Machines
-
-| Machine | Processor | Cores | Clock | Open MPI |
-|---|---|---|---|---|
-| Laptop | AMD Ryzen AI 7 350 (Zen 5) | 4 fast, 4 compact | 5.1 GHz | 5.0.11 |
-| Azure `D2as_v6` | AMD EPYC 9V74 (Zen 4, Genoa) | 1 | cloud | 4.1.6 |
-| `pepi` | AMD Ryzen 9 5950X (Zen 3) | 16 | 3.4 GHz, boost enabled | 4.1.6 |
-
-The complete hardware information is recorded in the `hardware.txt` log of each results directory.
-
-#### Azure
-
-The reference run on Azure used an Azure for Students subscription. Its policy allows only five
-regions, namely Spain Central, Switzerland North, Austria East, Belgium Central and Denmark East,
-and its quotas offer no regular machine of a useful size and cannot be raised. A spot machine
-`D2as_v6` in Spain Central was available, with two vCPUs on one physical core of the Genoa
-generation, the same generation as the AWS `c7a` instances. It ran Ubuntu 24.04 with SSH key login
-and cost 0.02 USD per hour.
-
-> *Auto shutdown is not offered in these regions, and a machine shut down from inside keeps being
-> billed. The resource group was deleted right after the run.*
-
-#### pepi
-
-The workstation `pepi` at CAMK is reached through the gatekeeper with `ssh -J
-fritza@ssh.camk.edu.pl fritza@pepi`. The logical CPUs 0 to 15 are the 16 physical cores and 16 to
-31 their second hardware threads, so the default of `bind.sh` places one process per core. CPUs 0
-to 7 and 8 to 15 share one L3 cache each. The driver `acpi-cpufreq` reports 3400 MHz as maximum
-clock, but `/sys/devices/system/cpu/cpufreq/boost` shows boost as enabled.
-
-The home directory is mounted from the network file server `lsd3`, while `/tmp` lies on the local
-disk of `pepi`.
-
-### 4. Run
-
-On the laptop and on Azure only one process was run, with two repetitions:
-
-```
-CPU_LIST="0" NPS="1" REPEAT=2 ./run_scaling.sh
-```
-
-On the laptop the firmware profile was set to performance, as in the scaling test. On `pepi` the
-full series was run twice, once in the home directory and once in a copy on the local disk:
-
-```
-mkdir -p /tmp/fritza && cp -r ~/Server_Test /tmp/fritza/
-cd /tmp/fritza/Server_Test
+NPS="1" REPEAT=2 ./run_scaling.sh
 NPS="1 2 4 8 12 16" REPEAT=2 ./run_scaling.sh
 ```
 
-After each series the directory `results/` was renamed to the names listed in the contents, and the
-results were copied back to the laptop, for `pepi` through the gatekeeper:
+The timings are written to `results/` and the directory is renamed afterwards. The evaluation of a
+full series prints all tables and draws plots:
 
-```
-scp -J fritza@ssh.camk.edu.pl -r fritza@pepi:/tmp/fritza/Server_Test/results results_pepi_tmp
-```
+<pre>
+python scaling.py <i>directory</i>
+</pre>
 
-### 5. Evaluation
+### Results
 
-The evaluation reads `timings.csv` of a results directory, by default `results_pepi_tmp/`:
+The faster of two repetitions counts. On the local disk they agree within about 3 percent for every
+process count.
 
-```
-python3 scaling.py
-python3 scaling.py results_pepi_home
-```
+#### Speed
 
-It prints the scaling table and the serial fraction, writes `scaling.png` into the results directory
-and computes the AWS budget of the results, which it prints and plots into `budget.png`. The budget
-plot shows the wall time of each kind of run against the number of processes, with the planned
-number marked, and the cost of each item in the budget.
-
-### 6. Results
-
-The two repetitions agree within 0.3 percent on all machines, except for the disturbed runs
-described below.
-
-#### Core Speed
-
-| Machine | Seconds with one process | Speed relative to the laptop |
+| Machine | Seconds (One Process) | Relative Speed |
 |---|---:|---:|
 | Laptop | 57.5 | 1.00 |
-| `pepi` | 77.1 | 0.75 |
+| Workstation | 77.2 | 0.75 |
 | Azure | 97.1 | 0.59 |
 
-The Genoa core on Azure reaches 0.59 of the speed of the fast laptop core. The extrapolation in the
-scaling test assumed 0.7 and the first AWS budget 0.6, so the conservative value was close to the
-measurement. Cloud cores run at lower clocks than desktop processors, so the Azure value is the
-right basis for AWS.
-
-#### Fixed Tracer
-
-The same run on the laptop took 113.1 seconds with `FINAL` in the scaling test and 57.5 seconds
-here, about 2 times faster. Evaluating `DiskFraction()` for viscosity and opacities in every cell
-took about half of the run time, so future runs with the advected tracer cost half as much.
+The same test took 113.1 seconds on the laptop with the original setup. The classifier, evaluated in
+every cell for viscosity and opacities, therefore cost about half of the run time, which the fixed
+tracer saves.
 
 #### Scaling
 
-The series on the local disk of `pepi`:
+The series on the local disk of the workstation, with hours for a run of 40000 gravitational times:
 
-|  np | seconds | speedup | efficiency | s/t_g | run h | core h |
-|---:|---:|---:|---:|---:|---:|---:|
-|   1 |  77.2 |  1.00 | 1.00 | 7.72 | 85.7 |  85.7 |
-|   2 |  39.7 |  1.94 | 0.97 | 3.97 | 44.1 |  88.2 |
-|   4 |  21.1 |  3.66 | 0.91 | 2.11 | 23.4 |  93.8 |
-|   8 |  11.5 |  6.72 | 0.84 | 1.15 | 12.8 | 102.0 |
-|  12 |   8.6 |  8.95 | 0.75 | 0.86 |  9.6 | 114.9 |
-|  16 |   7.1 | 10.81 | 0.68 | 0.71 |  7.9 | 126.9 |
-
-The columns are the same as in the scaling test, with run and core hours for 40000 gravitational
-times. A fit of Amdahl's law gives a serial fraction of 0.030, close to the 0.027 of `FINAL`, so
-the fix does not change the parallel behavior. The plot shows the measured points with this fit.
-The AWS budget assumes twice this value.
+| Processes | Seconds | Speedup | Efficiency | Wall Hours | Core Hours |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 77.2 | 1.00 | 1.00 | 85.7 | 85.7 |
+| 2 | 39.7 | 1.94 | 0.97 | 44.1 | 88.2 |
+| 4 | 21.1 | 3.66 | 0.91 | 23.4 | 93.8 |
+| 8 | 11.5 | 6.72 | 0.84 | 12.8 | 102.0 |
+| 12 | 8.6 | 8.95 | 0.75 | 9.6 | 114.9 |
+| 16 | 7.1 | 10.81 | 0.68 | 7.9 | 126.9 |
 
 ![Speedup and parallel efficiency](results_pepi_tmp/scaling.png)
 
-> *The first series in the home directory was slowed down by load on the shared machine and its
-> network file server. The load average reached 11 while the processors were 98 percent idle,
-> which points to processes waiting for input and output. Four processes took 183 seconds in one
-> repetition and 22 seconds in the next. The repeated series in `results_pepi_home/` is still
-> disturbed at two processes and about 10 percent slower at 12 and 16, with a serial fraction of
-> 0.064. Short timings on a shared machine should therefore run on its local disk.*
+A fit of Amdahl's law gives a share of 3 percent of each step that does not get faster with more
+processes. This is close to the original setup, so the fix does not change the parallel behavior.
 
-#### AWS Budget
+> *The series in the network home directory was disturbed by load on the shared machine and its file
+> server. Short timings on a shared machine should therefore run on its local disk.*
 
-The budget takes the measured 97.1 seconds per 10 gravitational times on one Genoa core and assumes
-cloud cores 15 percent slower than that. Its parallel scaling follows Amdahl's law with twice the
-serial fraction fitted on `pepi`, which is 0.061 for the high resolution grid and decreases with the
-square root of the number of cells for larger grids. It further assumes runs of 50000 gravitational
-times, an outer radius of 300 gravitational radii, 40 percent for repeated or failed runs and 20
-percent contingency, at on demand prices in EU (Ireland). Magnetic runs are assumed to cost 1.8
-times as much per cell, with a 20 percent shorter time step and 1.5 times the resolution, over 15000
-gravitational times.
+### Budget
 
-| Item | Processes | Core Hours per Run | Runs | USD |
+This is a first estimate for an application for AWS cloud credits. It starts from the speed measured
+on Azure and assumes:
+
+- cores that are 15 percent slower than measured
+- twice the share of each step that does not get faster with more processes
+- runs of 50000 gravitational times out to 300 gravitational radii
+- shorter magnetic runs, and a pilot that is also smaller
+- 40 percent more for repeated or failed runs
+
+| Item | Processes | Core Hours per Run | Runs | Cost (USD) |
 |---|---:|---:|---:|---:|
-| Quarter plane, low resolution tests | 8 | 110 | 8 | 100 |
-| Quarter plane, production | 16 | 480 | 16 | 600 |
-| Both hemispheres | 32 | 1600 | 6 | 800 |
-| Equatorial plane | 32 | 1400 | 8 | 900 |
-| Resolution check | 48 | 5500 | 2 | 900 |
-| Magnetic fields, both hemispheres | 64 | 4400 | 3 | 1000 |
-| Three dimensional pilot | 192 | 15000 | 1 | 900 |
-| Compute | | | | 5200 |
-| Storage, data transfer and setup | | | | 1200 |
-| Contingency, 20 percent | | | | 1300 |
-| Total | | | | 7700 |
+| quarter plane, low resolution tests | 8 | 110 | 8 | 100 |
+| quarter plane, production | 16 | 480 | 16 | 600 |
+| both hemispheres | 32 | 1600 | 6 | 800 |
+| equatorial plane | 32 | 1400 | 8 | 900 |
+| resolution check | 48 | 5500 | 2 | 900 |
+| magnetic fields, both hemispheres | 64 | 4400 | 3 | 1000 |
+| three dimensional pilot | 192 | 15000 | 1 | 900 |
+| storage, data transfer and setup | | | | 1200 |
+| contingency of 20 percent | | | | 1300 |
+| **total** | | | | **7700** |
 
-All numbers are computed in `scaling.py` and rounded to 100 USD. The application requests the
-student maximum of 5000 USD. Spot instances and the order of the steps, with the magnetic runs and
-the three dimensional pilot last, cover the difference.
+![Wall time and cost of the budget](results_pepi_tmp/budget.png)
 
-![Wall time and cost of the AWS budget](results_pepi_tmp/budget.png)
-
-### 7. Clean Up
-
-On Azure, deleting the resource group of the machine removes the machine, its disk, its address and
-its network. The group `NetworkWatcherRG` that Azure creates automatically is free and may stay. On
-`pepi`, the copy in `/tmp/fritza` is removed after the results are copied home.
+All assumptions and prices are set in `scaling.py` and can be changed there.
