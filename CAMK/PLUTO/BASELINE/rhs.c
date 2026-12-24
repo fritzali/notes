@@ -640,3 +640,4 @@ void TotalFlux (const Sweep *sweep, double *phi_p, double **fA,
     }
   }
 }
+
