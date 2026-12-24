@@ -32,7 +32,7 @@ The setup grew in several steps, which are all kept in this repository:
    setup is kept in [`FINAL`](../FINAL) and described in the report and presentation directories.
 3. The tracer problem turned out to be a bug in PLUTO. The runs in [`Tracer_Test`](../Tracer_Test)
    fix it, let viscosity and absorption follow the tracer, and set the tracer of the gas that enters
-   at the outer boundary. They reach the same steady state as the classifier run within a few
+   at the outer boundary. The last reaches the same steady state as the classifier run within a few
    percent.
 4. This directory takes the last of these runs, removes the classifier, which is no longer needed,
    and adds the budget output and the analysis script. The physics is unchanged, and a short test
