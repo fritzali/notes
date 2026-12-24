@@ -1145,7 +1145,7 @@ def plot_maps(runs, fig):
     axs = fig.subplots(len(runs), 2, squeeze=False, sharex=True, sharey=True)
     size = min(20.0, max(r.re[-1] for r in runs))
     norms = LogNorm(min(r.par.get('DFLOOR', 1e-7) for r in runs), 0.2), LogNorm(1e4, 1e12)
-    cmaps = dark_start('plasma', dim=0.7), dark_start('inferno', skip=0.1)
+    cmaps = dark_start('YlGnBu_r', dim=0.7), dark_start('inferno', skip=0.1)
     images = []
     for row, run in zip(axs, runs):
         X, Z = run.re[:, None] * np.sin(run.the), run.re[:, None] * np.cos(run.the)
