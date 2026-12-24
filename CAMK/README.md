@@ -1,13 +1,5 @@
 ## Centrum Astronomiczne imienia Mikołaja Kopernika Polskiej Akademii Nauk<br>Nicolaus Copernicus Astronomical Center of the Polish Academy of Sciences
 
-### Contents
-
-| Folder | Purpose |
-|---|---|
-| `PLUTO/` | simulations of the disk around the black hole and their analysis |
-| `report/` | internship report |
-| `presentation/` | internship presentation |
-
 ### Account
 
 1. To access the email account, visit [this](https://webmail.camk.edu.pl) webmail.
