@@ -1125,17 +1125,33 @@ def image_axes(ax, run, runs):
         ax.set_title(run.label, loc='left', color=COLORS[runs.index(run)])
 
 
+def dark_start(name, skip=0.0, dim=1.0):
+    """
+    Color map with a dark but not black lower end, so that black is left for the hole. It skips the
+    lowest part of the map, or dims the lowest quarter of a map that starts too bright.
+    """
+    from matplotlib import colormaps
+    from matplotlib.colors import ListedColormap
+    x = np.linspace(0.0, 1.0, 256)
+    colors = colormaps[name](skip + (1.0 - skip) * x)
+    colors[:, :3] *= np.minimum(dim + (1.0 - dim) * 4.0 * x, 1.0)[:, None]
+    return ListedColormap(colors)
+
+
 @figure('maps', lambda n: (10.0, 0.9 + 2.9 * n))
 def plot_maps(runs, fig):
     from matplotlib.colors import LogNorm
+    from matplotlib.patches import Circle
     axs = fig.subplots(len(runs), 2, squeeze=False, sharex=True, sharey=True)
     size = min(20.0, max(r.re[-1] for r in runs))
     norms = LogNorm(min(r.par.get('DFLOOR', 1e-7) for r in runs), 0.2), LogNorm(1e4, 1e12)
+    cmaps = dark_start('YlGnBu_r', dim=0.7), dark_start('inferno', skip=0.1)
     images = []
     for row, run in zip(axs, runs):
         X, Z = run.re[:, None] * np.sin(run.the), run.re[:, None] * np.cos(run.the)
-        for ax, field, norm, cmap in zip(row, run.maps, norms, ('magma', 'inferno')):
+        for ax, field, norm, cmap in zip(row, run.maps, norms, cmaps):
             images.append(ax.pcolormesh(X, Z, field, norm=norm, cmap=cmap, rasterized=True))
+            ax.add_patch(Circle((0.0, 0.0), run.re[0], color='k', lw=0))
             ax.set_aspect('equal')
             ax.set_xlim(0.0, size)
             ax.set_ylim(0.0 if all(r.hemi == 2 for r in runs) else -0.5 * size, 0.5 * size)
