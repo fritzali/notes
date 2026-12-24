@@ -6,3 +6,4 @@ RANK=${OMPI_COMM_WORLD_RANK:-0}
 CPU=${CPUS[$RANK]:-$RANK}
 echo "rank $RANK -> cpu $CPU" >&2
 exec taskset -c "$CPU" "$@"
+
